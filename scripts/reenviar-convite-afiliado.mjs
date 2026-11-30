@@ -5,7 +5,7 @@ import pg from "pg";
 import nodemailer from "nodemailer";
 import { createClient } from "@supabase/supabase-js";
 
-const APP_URL = "https://beagleone.vercel.app";
+const APP_URL = "https://app.beagleone.com.br";
 const codigo = (process.argv[2] ?? "").trim().toUpperCase();
 if (!codigo) {
   console.error("Informe o cupom. Ex.: scripts/reenviar-convite-afiliado.mjs LUCIANA20");

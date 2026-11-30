@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # =====================================================================
-# Configura o ambiente de teste do BeagleOne (Supabase Auth + Asaas).
+# Configura o ambiente do BeagleOne (Supabase Auth + Asaas).
 # Idempotente: pode rodar de novo; cria ou atualiza, nunca duplica.
 #
 # Uso (de qualquer pasta do projeto):
 #   bash scripts/configurar-teste.sh
+#   APP_URL=https://outro.endereco bash scripts/configurar-teste.sh
+#   SUPABASE_REF=<ref do projeto> bash scripts/configurar-teste.sh
 #   - pede o token do Supabase sem mostrar na tela (Enter pula a etapa);
 #   - le os valores do Asaas do .env; nada e gravado em arquivo.
 #
@@ -12,8 +14,10 @@
 # =====================================================================
 set -uo pipefail
 
-APP_URL="https://beagleone.vercel.app"
-SUPABASE_REF="pszstkczuktzxnpoymwv"
+APP_URL="${APP_URL:-https://app.beagleone.com.br}"
+# Endereco antigo continua aceito no login durante a troca de dominio.
+APP_URL_ANTIGO="https://beagleone.vercel.app"
+SUPABASE_REF="${SUPABASE_REF:-pszstkczuktzxnpoymwv}"
 EMAIL_AVISOS="breno@bfadigital.com.br"
 WEBHOOK_URL="$APP_URL/api/webhooks/asaas"
 EVENTOS='["PAYMENT_CREATED","PAYMENT_CONFIRMED","PAYMENT_RECEIVED","PAYMENT_OVERDUE","PAYMENT_REFUNDED","SUBSCRIPTION_DELETED","SUBSCRIPTION_INACTIVATED"]'
@@ -67,9 +71,10 @@ fi
 if [ -z "$TOKEN" ]; then
   echo "  etapa pulada (sem token)"
 else
-  dados="$(APP_URL="$APP_URL" json '{
+  dados="$(APP_URL="$APP_URL" ANTIGO="$APP_URL_ANTIGO" json '{
     site_url: process.env.APP_URL,
-    uri_allow_list: process.env.APP_URL + "/**,http://localhost:8080/**",
+    uri_allow_list: [process.env.APP_URL, process.env.ANTIGO, "http://localhost:8080"]
+      .filter((u, i, a) => a.indexOf(u) === i).map((u) => u + "/**").join(","),
     disable_signup: true
   }')"
   resp="$(http -X PATCH "https://api.supabase.com/v1/projects/$SUPABASE_REF/config/auth" \
@@ -98,7 +103,10 @@ if [ "$(status "$lista")" != "200" ]; then
 else
   id="$(corpo "$lista" | URL="$WEBHOOK_URL" node -e '
     let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
-      const w = (JSON.parse(s).data || []).find(x => x.url === process.env.URL);
+      // Acha pelo endereco atual ou pelo nome: na troca de dominio, o
+      // webhook antigo e atualizado em vez de ficar duplicado.
+      const lista = JSON.parse(s).data || [];
+      const w = lista.find(x => x.url === process.env.URL) || lista.find(x => x.name === "BeagleOne");
       process.stdout.write(w ? w.id : "");
     });')"
 
