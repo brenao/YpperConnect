@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -217,6 +218,16 @@ export function ProjectTasks({
    */
   const [projetoRecolhido, setProjetoRecolhido] = useState(false);
 
+  /**
+   * Esconde o que já foi entregue.
+   *
+   * Em cronograma longo, metade da grade é trabalho que acabou — e
+   * quem abre a tela está procurando o que falta. Nasce desligado
+   * porque esconder linha por padrão faz a pessoa achar que perdeu
+   * tarefa.
+   */
+  const [ocultarEncerradas, setOcultarEncerradas] = useState(false);
+
   /** Linha sendo arrastada e onde ela cairia se soltasse agora. */
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [alvo, setAlvo] = useState<Arraste | null>(null);
@@ -277,23 +288,62 @@ export function ProjectTasks({
    * pode renumerar as linhas de baixo, senão a predecessora digitada
    * como "7" passaria a apontar para outra tarefa.
    */
+  /**
+   * Quais tarefas o filtro de encerradas deixa passar.
+   *
+   * Folha concluída sai. Mãe sai só quando TODA a descendência dela
+   * saiu — uma mãe com duas filhas, uma pronta e outra em aberto,
+   * continua na tela com a filha que falta.
+   *
+   * Sem essa regra a árvore se quebra: a mãe mostraria 50% com uma
+   * filha só embaixo, e o consolidado deixaria de bater com o que está
+   * à vista.
+   *
+   * A varredura é de trás para a frente porque a WBS vem com as filhas
+   * depois da mãe: ao chegar numa mãe, as filhas dela já foram
+   * decididas.
+   */
+  const passaNoFiltro = useMemo(() => {
+    const passa = new Set<string>();
+    if (!ocultarEncerradas) return null;
+
+    const temFilhaVisivel = new Set<string>();
+    for (let i = wbs.length - 1; i >= 0; i--) {
+      const t = wbs[i]!.tarefa;
+      const visivel = t.ehPai ? temFilhaVisivel.has(t.id) : t.quadro !== "done";
+      if (!visivel) continue;
+      passa.add(t.id);
+      if (t.paiId !== null) temFilhaVisivel.add(t.paiId);
+    }
+    return passa;
+  }, [wbs, ocultarEncerradas]);
+
   const visiveis = useMemo(() => {
     if (projetoRecolhido) return [];
-    if (recolhidas.size === 0) return wbs.map((w, i) => ({ ...w, indice: i + 1 }));
 
     const escondidas = new Set<string>();
     const saida: { tarefa: TarefaCalculada; nivel: number; indice: number }[] = [];
 
     wbs.forEach(({ tarefa, nivel }, i) => {
+      // O índice continua sendo o da WBS inteira: esconder linha não
+      // pode renumerar as de baixo, senão a predecessora digitada como
+      // "7" passaria a apontar para outra tarefa.
       const paiEscondido = tarefa.paiId !== null && escondidas.has(tarefa.paiId);
       if (paiEscondido || (tarefa.paiId !== null && recolhidas.has(tarefa.paiId))) {
         escondidas.add(tarefa.id);
         return;
       }
+      if (passaNoFiltro !== null && !passaNoFiltro.has(tarefa.id)) return;
       saida.push({ tarefa, nivel, indice: i + 1 });
     });
     return saida;
-  }, [wbs, recolhidas, projetoRecolhido]);
+  }, [wbs, recolhidas, projetoRecolhido, passaNoFiltro]);
+
+  /** Quantas linhas o filtro tirou da tela, para a barra poder dizer. */
+  const encerradasOcultas = useMemo(
+    () => (passaNoFiltro === null ? 0 : wbs.length - passaNoFiltro.size),
+    [wbs, passaNoFiltro],
+  );
 
   const criticas = Object.values(cpm).filter((c) => c.critica).length;
   const atrasoPontos = progressoEsperado - progressoReal;
@@ -363,6 +413,22 @@ export function ProjectTasks({
               <Plus className="size-4" /> Nova tarefa
             </Button>
           ) : null}
+          {/* Fica junto do menu de colunas: os dois decidem o que a
+              grade mostra, e não alteram nada do projeto. */}
+          <label
+            htmlFor="ocultar-encerradas"
+            className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+          >
+            <Switch
+              id="ocultar-encerradas"
+              checked={ocultarEncerradas}
+              onCheckedChange={setOcultarEncerradas}
+            />
+            Ocultar encerradas
+            {encerradasOcultas > 0 ? (
+              <span className="font-mono">({encerradasOcultas})</span>
+            ) : null}
+          </label>
           <MenuColunas controle={controle} />
           <span className="text-xs text-muted-foreground">Duração em</span>
           <div className="flex items-center rounded-md border border-border p-0.5">
