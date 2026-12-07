@@ -16,6 +16,8 @@ import {
   ChevronDown,
   ChevronRight,
   CornerDownRight,
+  Eye,
+  EyeOff,
   GripVertical,
   Lock,
   IndentDecrease,
@@ -23,13 +25,20 @@ import {
   Pencil,
   Plus,
   Trash2,
+  UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,6 +106,69 @@ const COLUNAS_PADRAO: DefColuna[] = [
 ];
 
 type Unidade = "horas" | "dias";
+
+/** Estado neutro do filtro de responsável. */
+const RESP_TODOS = "todos";
+
+/**
+ * Folhas que ninguém assumiu.
+ *
+ * Vale como opção porque é o buraco que mais interessa achar num
+ * cronograma: tarefa sem dono não entra na capacidade de ninguém e
+ * ignora férias e feriados, por não ter de quem herdar.
+ */
+const RESP_NENHUM = "__sem__";
+
+/**
+ * Quais tarefas os filtros da barra deixam passar.
+ *
+ * Devolve `null` quando nenhum filtro está ligado — assim a grade
+ * percorre a WBS sem teste nenhum, que é o caso da maioria das visitas.
+ *
+ * A regra da árvore é a mesma para os dois filtros: a folha decide por
+ * si, e a mãe fica enquanto tiver alguma descendente visível. Uma mãe
+ * com duas filhas, uma do fulano e outra da beltrana, continua na tela
+ * com a filha do fulano quando se filtra por ele.
+ *
+ * Sem isso a árvore se quebra: a mãe mostraria o consolidado das duas
+ * com uma filha só embaixo, e o número deixaria de bater com o que está
+ * à vista.
+ *
+ * A varredura é de trás para a frente porque a WBS vem com as filhas
+ * depois da mãe: ao chegar numa mãe, as filhas dela já foram decididas.
+ */
+function filtrarArvore(
+  wbs: { tarefa: TarefaCalculada; nivel: number }[],
+  responsaveis: Record<string, string[]>,
+  ocultarEncerradas: boolean,
+  responsavel: string,
+): Set<string> | null {
+  if (!ocultarEncerradas && responsavel === RESP_TODOS) return null;
+
+  const passa = new Set<string>();
+  const temFilhaVisivel = new Set<string>();
+
+  for (let i = wbs.length - 1; i >= 0; i--) {
+    const t = wbs[i]!.tarefa;
+
+    let visivel: boolean;
+    if (t.ehPai) {
+      visivel = temFilhaVisivel.has(t.id);
+    } else {
+      const resp = responsaveis[t.id] ?? [];
+      const passaEncerrada = !ocultarEncerradas || t.quadro !== "done";
+      const passaResponsavel =
+        responsavel === RESP_TODOS ||
+        (responsavel === RESP_NENHUM ? resp.length === 0 : resp.includes(responsavel));
+      visivel = passaEncerrada && passaResponsavel;
+    }
+
+    if (!visivel) continue;
+    passa.add(t.id);
+    if (t.paiId !== null) temFilhaVisivel.add(t.paiId);
+  }
+  return passa;
+}
 
 /** dd/mm — formato pedido para a grade, mais curto que dd/mm/aaaa. */
 function curta(v: Date | string): string {
@@ -181,6 +253,18 @@ export interface ProjectTasksProps {
   onNovaTarefa?: (() => void) | undefined;
 }
 
+/**
+ * Separador entre grupos da barra.
+ *
+ * A barra junta coisas de naturezas diferentes — criar tarefa, recortar
+ * a grade, mudar como ela se apresenta — e sem marcação elas viram uma
+ * fileira de controles de mesmo peso. O traço custa 1px e poupa a
+ * leitura de decidir, item a item, o que cada um faz.
+ */
+function Divisor() {
+  return <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />;
+}
+
 export function ProjectTasks({
   projeto,
   wbs,
@@ -227,6 +311,15 @@ export function ProjectTasks({
    * tarefa.
    */
   const [ocultarEncerradas, setOcultarEncerradas] = useState(false);
+
+  /**
+   * Mostra só o que é de uma pessoa.
+   *
+   * É um seletor, e não um "só as minhas": a lista é a mesma para quem
+   * quer ver as próprias tarefas e para o gerente que quer saber o que
+   * o fulano tem na mão. Quem procura as suas escolhe o próprio nome.
+   */
+  const [filtroResponsavel, setFiltroResponsavel] = useState(RESP_TODOS);
 
   /** Linha sendo arrastada e onde ela cairia se soltasse agora. */
   const [arrastando, setArrastando] = useState<string | null>(null);
@@ -282,41 +375,49 @@ export function ProjectTasks({
   );
 
   /**
-   * Esconde a descendência das mães recolhidas.
+   * Quem aparece no filtro: só gente com tarefa NESTE cronograma.
    *
-   * A numeração continua sendo a da WBS inteira: recolher um grupo não
-   * pode renumerar as linhas de baixo, senão a predecessora digitada
-   * como "7" passaria a apontar para outra tarefa.
+   * A lista de recursos da empresa tem centenas de nomes, e oferecer
+   * todos faria a maioria das escolhas devolver grade vazia — a pessoa
+   * culparia o filtro, não o cadastro.
    */
-  /**
-   * Quais tarefas o filtro de encerradas deixa passar.
-   *
-   * Folha concluída sai. Mãe sai só quando TODA a descendência dela
-   * saiu — uma mãe com duas filhas, uma pronta e outra em aberto,
-   * continua na tela com a filha que falta.
-   *
-   * Sem essa regra a árvore se quebra: a mãe mostraria 50% com uma
-   * filha só embaixo, e o consolidado deixaria de bater com o que está
-   * à vista.
-   *
-   * A varredura é de trás para a frente porque a WBS vem com as filhas
-   * depois da mãe: ao chegar numa mãe, as filhas dela já foram
-   * decididas.
-   */
-  const passaNoFiltro = useMemo(() => {
-    const passa = new Set<string>();
-    if (!ocultarEncerradas) return null;
+  const { pessoasDoCronograma, temSemResponsavel } = useMemo(() => {
+    const nomePorId = new Map(recursos.map((r) => [r.id, r.nome]));
+    const ids = new Set<string>();
+    let semResp = false;
 
-    const temFilhaVisivel = new Set<string>();
-    for (let i = wbs.length - 1; i >= 0; i--) {
-      const t = wbs[i]!.tarefa;
-      const visivel = t.ehPai ? temFilhaVisivel.has(t.id) : t.quadro !== "done";
-      if (!visivel) continue;
-      passa.add(t.id);
-      if (t.paiId !== null) temFilhaVisivel.add(t.paiId);
+    for (const { tarefa } of wbs) {
+      if (tarefa.ehPai) continue;
+      const r = responsaveis[tarefa.id] ?? [];
+      if (r.length === 0) semResp = true;
+      for (const id of r) ids.add(id);
     }
-    return passa;
-  }, [wbs, ocultarEncerradas]);
+
+    const lista = [...ids]
+      .map((id) => ({ id, nome: nomePorId.get(id) ?? "Recurso removido" }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+    return { pessoasDoCronograma: lista, temSemResponsavel: semResp };
+  }, [wbs, responsaveis, recursos]);
+
+  /**
+   * O que o seletor mostra fechado.
+   *
+   * Neutro diz só "Responsável": escrever "Todos os responsáveis" gasta
+   * um terço da barra para informar que nada está filtrado. Com filtro
+   * ativo o nome aparece, porque aí ele é a informação.
+   */
+  const rotuloResponsavel =
+    filtroResponsavel === RESP_TODOS
+      ? "Responsável"
+      : filtroResponsavel === RESP_NENHUM
+        ? "Sem responsável"
+        : (pessoasDoCronograma.find((p) => p.id === filtroResponsavel)?.nome ?? "Responsável");
+
+  const passaNoFiltro = useMemo(
+    () => filtrarArvore(wbs, responsaveis, ocultarEncerradas, filtroResponsavel),
+    [wbs, responsaveis, ocultarEncerradas, filtroResponsavel],
+  );
 
   const visiveis = useMemo(() => {
     if (projetoRecolhido) return [];
@@ -339,11 +440,18 @@ export function ProjectTasks({
     return saida;
   }, [wbs, recolhidas, projetoRecolhido, passaNoFiltro]);
 
-  /** Quantas linhas o filtro tirou da tela, para a barra poder dizer. */
-  const encerradasOcultas = useMemo(
-    () => (passaNoFiltro === null ? 0 : wbs.length - passaNoFiltro.size),
-    [wbs, passaNoFiltro],
-  );
+  /**
+   * Quantas linhas o toggle de encerradas tira, sozinho.
+   *
+   * Calculado com o outro filtro desligado, e mostrado mesmo com o
+   * toggle desligado: assim o número diz quanto se ganha ao ligá-lo, em
+   * vez de só confirmar depois. Com os dois filtros somados, um
+   * contador único não saberia dizer qual deles escondeu o quê.
+   */
+  const encerradasOcultas = useMemo(() => {
+    const p = filtrarArvore(wbs, responsaveis, true, RESP_TODOS);
+    return p === null ? 0 : wbs.length - p.size;
+  }, [wbs, responsaveis]);
 
   const criticas = Object.values(cpm).filter((c) => c.critica).length;
   const atrasoPontos = progressoEsperado - progressoReal;
@@ -404,34 +512,86 @@ export function ProjectTasks({
           ) : null}
         </p>
 
-        <div className="flex items-center gap-2">
+        {/* Três grupos, nesta ordem: o que CRIA, o que RECORTA e o que
+            APRESENTA. Eram cinco controles de peso igual em fileira, e
+            nada dizia que dois deles mudam quais linhas existem na tela
+            enquanto os outros só mudam como elas aparecem. */}
+        <div className="flex flex-wrap items-center gap-1">
           {/* Criar tarefa é ação da grade, e por isso mora nela. No
               cabeçalho da página ficava longe do que altera, e distante
               até de estar visível quando outra aba está aberta. */}
           {gerencia && onNovaTarefa ? (
-            <Button size="sm" className="mr-1 gap-2" onClick={onNovaTarefa}>
-              <Plus className="size-4" /> Nova tarefa
-            </Button>
+            <>
+              <Button size="sm" className="gap-2" onClick={onNovaTarefa}>
+                <Plus className="size-4" /> Nova tarefa
+              </Button>
+              <Divisor />
+            </>
           ) : null}
-          {/* Fica junto do menu de colunas: os dois decidem o que a
-              grade mostra, e não alteram nada do projeto. */}
-          <label
-            htmlFor="ocultar-encerradas"
-            className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+
+          {/* Mesmo botão-olho da lista de projetos. Era um switch, e
+              trazia um terceiro idioma de controle para a mesma barra —
+              o padrão de "mostrar/ocultar" já existe na aplicação e
+              ocupa metade da largura. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={ocultarEncerradas}
+            title={
+              ocultarEncerradas
+                ? "Mostrar também as tarefas concluídas"
+                : "Esconder as tarefas já concluídas"
+            }
+            onClick={() => setOcultarEncerradas((v) => !v)}
+            className={cn(
+              "gap-1.5 px-2",
+              ocultarEncerradas ? "text-primary" : "text-muted-foreground",
+            )}
           >
-            <Switch
-              id="ocultar-encerradas"
-              checked={ocultarEncerradas}
-              onCheckedChange={setOcultarEncerradas}
-            />
-            Ocultar encerradas
+            {ocultarEncerradas ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            Encerradas
             {encerradasOcultas > 0 ? (
-              <span className="font-mono">({encerradasOcultas})</span>
+              <span className="font-mono text-[11px] opacity-70">{encerradasOcultas}</span>
             ) : null}
-          </label>
+          </Button>
+
+          {/* Vizinho do anterior porque os dois recortam a mesma grade.
+              A lista traz só quem tem tarefa aqui, para nenhuma escolha
+              devolver tela vazia. */}
+          {pessoasDoCronograma.length > 0 ? (
+            <Select value={filtroResponsavel} onValueChange={setFiltroResponsavel}>
+              <SelectTrigger
+                className={cn(
+                  "h-8 w-auto gap-1.5 border-transparent bg-transparent px-2 text-sm shadow-none hover:bg-accent focus:ring-0",
+                  filtroResponsavel === RESP_TODOS ? "text-muted-foreground" : "text-primary",
+                )}
+              >
+                <UserRound className="size-4 shrink-0" />
+                <span className="max-w-32 truncate">{rotuloResponsavel}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={RESP_TODOS}>Todos os responsáveis</SelectItem>
+                {pessoasDoCronograma.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.nome}
+                  </SelectItem>
+                ))}
+                {temSemResponsavel ? (
+                  <SelectItem value={RESP_NENHUM}>Sem responsável</SelectItem>
+                ) : null}
+              </SelectContent>
+            </Select>
+          ) : null}
+
+          <Divisor />
+
+          {/* Daqui para a direita nada muda quais linhas existem — só
+              como elas são mostradas. */}
           <MenuColunas controle={controle} />
-          <span className="text-xs text-muted-foreground">Duração em</span>
-          <div className="flex items-center rounded-md border border-border p-0.5">
+          <div
+            title="Unidade da duração"
+            className="flex items-center rounded-md border border-border p-0.5"
+          >
             {(["horas", "dias"] as Unidade[]).map((u) => (
               <button
                 key={u}
@@ -614,6 +774,29 @@ export function ProjectTasks({
                     className="text-primary hover:underline"
                   >
                     Expandir
+                  </button>
+                </td>
+              </tr>
+            ) : null}
+
+            {/* Filtro que esconde tudo precisa se explicar: grade em
+                branco faz a pessoa achar que perdeu o cronograma. */}
+            {!projetoRecolhido && wbs.length > 0 && visiveis.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={colunas.length}
+                  className="px-4 py-10 text-center text-sm text-muted-foreground"
+                >
+                  Nenhuma tarefa corresponde ao filtro.{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOcultarEncerradas(false);
+                      setFiltroResponsavel(RESP_TODOS);
+                    }}
+                    className="text-primary hover:underline"
+                  >
+                    Limpar filtros
                   </button>
                 </td>
               </tr>
