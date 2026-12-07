@@ -10,7 +10,7 @@
  * fato executa.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
@@ -30,6 +30,14 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -77,6 +85,7 @@ import {
   type ColunaAjustada,
   type DefColuna,
 } from "@/views/colunas-ajustaveis";
+import { DialogoImportarCsv } from "@/views/dialogo-importar-csv";
 import { CHAVE_COLUNAS_CRONOGRAMA } from "@/views/project-schedule";
 import { SeletorMultiplo, type OpcaoSeletor } from "@/views/seletor-multiplo";
 
@@ -95,7 +104,9 @@ const HORAS_POR_DIA = 8;
  * abrir o menu de colunas não percebe diferença nenhuma.
  */
 const COLUNAS_PADRAO: DefColuna[] = [
-  { chave: "indice", rotulo: "#", largura: 88, presa: true, minima: 72 },
+  // Alça, número e o split de ações. Era 88 quando havia cinco botões
+  // soltos, e chegou a 72 quando só o número abria o menu.
+  { chave: "indice", rotulo: "#", largura: 92, presa: true, minima: 76 },
   { chave: "nome", rotulo: "Tarefa", largura: 360, minima: 180 },
   { chave: "duracao", rotulo: "Duração", largura: 96, minima: 80 },
   { chave: "inicio", rotulo: "Início", largura: 80, minima: 70 },
@@ -520,11 +531,17 @@ export function ProjectTasks({
           {/* Criar tarefa é ação da grade, e por isso mora nela. No
               cabeçalho da página ficava longe do que altera, e distante
               até de estar visível quando outra aba está aberta. */}
-          {gerencia && onNovaTarefa ? (
+          {gerencia ? (
             <>
-              <Button size="sm" className="gap-2" onClick={onNovaTarefa}>
-                <Plus className="size-4" /> Nova tarefa
-              </Button>
+              {onNovaTarefa ? (
+                <Button size="sm" className="gap-2" onClick={onNovaTarefa}>
+                  <Plus className="size-4" /> Nova tarefa
+                </Button>
+              ) : null}
+              {/* Secundário ao lado de criar: é o mesmo assunto — pôr
+                  tarefa no cronograma —, e quem monta um plano grande
+                  prefere trazer pronto a digitar trinta linhas. */}
+              <DialogoImportarCsv projetoId={projeto.id} temTarefas={wbs.length > 0} />
               <Divisor />
             </>
           ) : null}
@@ -997,81 +1014,90 @@ function LinhaTarefa({
                 </span>
               ) : null}
 
-              <span className="w-5 shrink-0 font-mono text-xs text-muted-foreground">{indice}</span>
+              <span className="w-5 shrink-0 text-right font-mono text-xs text-muted-foreground">
+                {indice}
+              </span>
 
-              {/* Inserir, endentar e excluir mudam o PLANO: ficam com
-                  quem responde pelo projeto. Quem executa continua
-                  lançando progresso nas colunas da direita.
-
-                  Escondidos no celular (sm:flex): a calha tem 88px e
-                  estes cinco botões transbordavam sobre a coluna da
-                  tarefa. No toque não há hover para revelá-los na hora
-                  certa, e ninguém reorganiza WBS pelo telefone — o
-                  lápis de cada linha continua abrindo a tarefa. */}
+              {/* Split button: a ação frequente direta, o resto atrás da
+                  seta.
+                  Já foram cinco ícones soltos — não cabiam na calha e
+                  transbordavam sobre o nome. Virou um "...", que é o ícone
+                  de quem não decidiu o que oferecer. Virou o próprio
+                  número, e ninguém adivinha que número se clica.
+                  Aqui os dois símbolos se explicam sem aprendizado:
+                  "mais" acrescenta, "seta para baixo" abre uma lista. E
+                  inserir tarefa volta a ser um clique, que é o que mais
+                  se faz numa WBS depois de digitar o nome. */}
               {gerencia ? (
-                <span className="hidden gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 sm:flex">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    tabIndex={-1}
-                    className="size-6"
-                    title="Inserir tarefa abaixo (Enter)"
-                    disabled={inserir.isPending}
-                    onClick={() => inserir.mutate({ referenciaId: t.id, comoFilha: false })}
-                  >
-                    <Plus className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    tabIndex={-1}
-                    className="size-6"
-                    title="Inserir subtarefa"
-                    disabled={inserir.isPending}
-                    onClick={() => inserir.mutate({ referenciaId: t.id, comoFilha: true })}
-                  >
-                    <CornerDownRight className="size-3.5" />
-                  </Button>
-                  {/* Indentar e desindentar: o atalho de teclado existe, mas
-                    só quem já sabe descobre. O botão é o caminho visível
-                    para associar uma tarefa a outra depois de criada. */}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    tabIndex={-1}
-                    className="size-6"
-                    title="Tornar subtarefa da linha acima (Alt+Shift+→)"
-                    disabled={aninhar.isPending}
-                    onClick={() => aninhar.mutate("dentro")}
-                  >
-                    <IndentIncrease className="size-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    tabIndex={-1}
-                    className="size-6"
-                    title="Subir um nível (Alt+Shift+←)"
-                    disabled={aninhar.isPending || t.paiId === null}
-                    onClick={() => aninhar.mutate("fora")}
-                  >
-                    <IndentDecrease className="size-3.5" />
-                  </Button>
-                  {/* Separado dos dois de inserir e só vermelho no hover: é o
-                    único destrutivo do trio e não pode ser clicado por
-                    reflexo. */}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    tabIndex={-1}
-                    className="ml-1 size-6 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    title="Excluir tarefa"
-                    disabled={excluir.isPending}
-                    onClick={() => setConfirmandoExclusao(true)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </span>
+                <DropdownMenu>
+                  <span className="flex shrink-0 items-center rounded-md border border-transparent opacity-60 transition-all group-focus-within:opacity-100 group-hover:border-border/60 group-hover:opacity-100 sm:opacity-40">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      title="Inserir tarefa abaixo (Enter)"
+                      disabled={inserir.isPending}
+                      onClick={() => inserir.mutate({ referenciaId: t.id, comoFilha: false })}
+                      className="rounded-l-md px-1 py-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none"
+                    >
+                      <Plus className="size-3.5" />
+                    </button>
+                    <span aria-hidden className="h-4 w-px bg-border/60" />
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        title="Mais ações: subtarefa, recuo, excluir"
+                        className="rounded-r-md px-0.5 py-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none data-[state=open]:bg-secondary data-[state=open]:text-foreground"
+                      >
+                        <ChevronDown className="size-3.5" />
+                      </button>
+                    </DropdownMenuTrigger>
+                  </span>
+                  <DropdownMenuContent align="start" className="w-60">
+                    <DropdownMenuItem
+                      disabled={inserir.isPending}
+                      onClick={() => inserir.mutate({ referenciaId: t.id, comoFilha: false })}
+                    >
+                      <Plus className="size-4" /> Inserir tarefa abaixo
+                      <DropdownMenuShortcut>Enter</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={inserir.isPending}
+                      onClick={() => inserir.mutate({ referenciaId: t.id, comoFilha: true })}
+                    >
+                      <CornerDownRight className="size-4" /> Inserir subtarefa
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      disabled={aninhar.isPending}
+                      onClick={() => aninhar.mutate("dentro")}
+                    >
+                      <IndentIncrease className="size-4" /> Tornar subtarefa
+                      <DropdownMenuShortcut>Alt+⇧+→</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={aninhar.isPending || t.paiId === null}
+                      onClick={() => aninhar.mutate("fora")}
+                    >
+                      <IndentDecrease className="size-4" /> Subir um nível
+                      <DropdownMenuShortcut>Alt+⇧+←</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    {/* Separado e em vermelho: é o único destrutivo, e não
+                        pode ser clicado por reflexo logo abaixo dos outros. */}
+                    <DropdownMenuItem
+                      disabled={excluir.isPending}
+                      onClick={() => setConfirmandoExclusao(true)}
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    >
+                      <Trash2 className="size-4" /> Excluir tarefa
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
             </span>
 
@@ -1116,14 +1142,16 @@ function LinhaTarefa({
       case "nome":
         return (
           <>
-            <span className="flex items-center gap-1.5" style={{ paddingLeft: `${nivel * 14}px` }}>
+            {/* `items-start`: com nome em duas linhas, centralizar deixaria
+                o chevron e os marcadores flutuando no meio do parágrafo. */}
+            <span className="flex items-start gap-1.5" style={{ paddingLeft: `${nivel * 14}px` }}>
               {t.ehPai ? (
                 <button
                   type="button"
                   tabIndex={-1}
                   onClick={onAlternarRecolhida}
                   title={recolhida ? "Expandir subtarefas" : "Recolher subtarefas"}
-                  className="shrink-0 rounded text-muted-foreground hover:text-foreground"
+                  className="mt-1.5 shrink-0 rounded text-muted-foreground hover:text-foreground"
                 >
                   {recolhida ? (
                     <ChevronRight className="size-3.5" />
@@ -1133,7 +1161,7 @@ function LinhaTarefa({
                 </button>
               ) : (
                 // Espaço reservado: sem ele, folha e mãe desalinham.
-                <span className="size-3.5 shrink-0" />
+                <span className="mt-1.5 size-3.5 shrink-0" />
               )}
               {editavel ? (
                 <NomeInline
@@ -1148,7 +1176,7 @@ function LinhaTarefa({
               ) : (
                 <span
                   className={cn(
-                    "truncate",
+                    "min-w-0 flex-1 break-words",
                     t.ehPai ? "font-semibold" : "",
                     t.quadro === "done" ? "line-through opacity-70" : "",
                   )}
@@ -1774,9 +1802,31 @@ function NomeInline({
   const [rascunho, setRascunho] = useState(valor);
   useEffect(() => setRascunho(valor), [valor]);
 
+  /**
+   * Altura acompanha o texto.
+   *
+   * Era um `<input>`, que é de uma linha só: nome longo sumia cortado no
+   * meio, e numa WBS o nome da tarefa é a informação que mais importa —
+   * "Migrar base de clientes do legado" e "Migrar base de fornecedores
+   * do legado" ficavam idênticos na tela.
+   *
+   * Enter continua criando a tarefa seguinte, e não pulando linha:
+   * quebrar o parágrafo nunca foi o que alguém quis digitando numa grade
+   * de cronograma.
+   */
+  const campo = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = campo.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [rascunho]);
+
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-1">
-      <Input
+    <span className="flex min-w-0 flex-1 items-start gap-1">
+      <textarea
+        ref={campo}
+        rows={1}
         value={rascunho}
         maxLength={300}
         onChange={(e) => setRascunho(e.target.value)}
@@ -1809,7 +1859,7 @@ function NomeInline({
           }
         }}
         className={cn(
-          "h-7 min-w-0 flex-1 border-transparent bg-transparent px-1 text-sm shadow-none hover:border-border focus:border-primary",
+          "min-h-7 min-w-0 flex-1 resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-1 py-1 text-sm leading-tight outline-none hover:border-border focus:border-primary",
           negrito ? "font-semibold" : "font-normal",
           riscado ? "line-through opacity-70" : "",
         )}
@@ -1817,7 +1867,7 @@ function NomeInline({
       <Button
         variant="ghost"
         size="icon"
-        className="size-6 shrink-0"
+        className="mt-0.5 size-6 shrink-0"
         title="Abrir detalhes da tarefa"
         onClick={onDetalhe}
       >

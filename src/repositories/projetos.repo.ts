@@ -8,6 +8,7 @@ import { ErroDominio, deBool, paraBool } from "./tipos";
 import type { ContextoUsuario } from "@/services/current-user.server";
 import type { ProjectStatus } from "@/models/itsm-types";
 import { ANCORA, type Dependencia, type TipoDependencia } from "@/services/dependencias";
+import { normalizar, type LinhaCronograma } from "@/services/importar-cronograma";
 
 /**
  * Portfólio de projetos: cronograma, WBS, riscos e acompanhamento.
@@ -4054,4 +4055,201 @@ export async function listarProjetosSemAcesso(ctx: ContextoUsuario): Promise<Pro
       ORDER BY p.nome`,
     f.binds,
   );
+}
+
+// ------------------------------------------------- importação de CSV
+
+/** Teto de linhas por importação. */
+const MAX_LINHAS_IMPORTACAO = 500;
+
+export interface ResultadoImportacao {
+  criadas: number;
+  /** O que foi feito de diferente do pedido, e a pessoa precisa saber. */
+  avisos: string[];
+}
+
+/**
+ * Grava um cronograma vindo de fora.
+ *
+ * O arquivo já chega lido e conferido — a validação de formato vive em
+ * `importar-cronograma`, que roda na tela e de novo no handler. Aqui
+ * resolvem-se as três coisas que só o banco sabe: quem são os
+ * responsáveis pelos nomes escritos, onde cada linha entra na árvore, e
+ * para que id aponta cada predecessora.
+ *
+ * Tudo numa transação só. Importação pela metade deixa a pessoa sem
+ * saber onde parou, e a segunda tentativa duplica o que já entrou.
+ *
+ * O reagendamento roda uma vez, no fim: chamar `criarTarefa` em laço
+ * dispararia uma passada topológica por linha, e um arquivo de cem
+ * tarefas levaria minutos.
+ */
+export async function importarCronograma(
+  ctx: ContextoUsuario,
+  d: { projetoId: string; linhas: LinhaCronograma[]; substituir: boolean },
+): Promise<ResultadoImportacao> {
+  await exigirGestaoProjeto(ctx, d.projetoId, "importar cronograma neste projeto");
+
+  if (d.linhas.length === 0) throw new ErroDominio("O arquivo não tem nenhuma tarefa.");
+  if (d.linhas.length > MAX_LINHAS_IMPORTACAO) {
+    throw new ErroDominio(
+      `O arquivo tem ${d.linhas.length} tarefas, e o limite por importação é ` +
+        `${MAX_LINHAS_IMPORTACAO}. Divida em partes.`,
+    );
+  }
+
+  const avisos: string[] = [];
+
+  const projeto = await consultarUm<{ inicio: Date }>(
+    `SELECT inicio FROM projetos WHERE id = :id`,
+    { id: d.projetoId },
+  );
+  if (!projeto) throw new ErroDominio(`Projeto ${d.projetoId} não encontrado`);
+
+  /**
+   * Nome escrito no arquivo para recurso cadastrado.
+   *
+   * Compara sem acento e sem caixa: quem digitou "joao souza" quis dizer
+   * "João Souza", e recusar por isso seria implicância com o caso mais
+   * provável de um arquivo gerado por IA.
+   *
+   * Nome que não casa não barra a importação — a tarefa entra sem
+   * responsável e o aviso diz quais foram. Travar o arquivo inteiro por
+   * um nome escrito diferente faria a pessoa desistir da importação.
+   */
+  const nomesPedidos = new Set<string>();
+  for (const l of d.linhas) for (const r of l.responsaveis) nomesPedidos.add(r);
+
+  const recursoPorNome = new Map<string, string>();
+  if (nomesPedidos.size > 0) {
+    const recursos = await consultar<{ id: string; nome: string }>(
+      `SELECT id, nome FROM recursos WHERE ativo = 1`,
+    );
+    for (const r of recursos) {
+      const chave = normalizar(r.nome);
+      // Homônimo: o primeiro vence, e o aviso avisa. Escolher sozinho
+      // entre duas pessoas com o mesmo nome seria pior do que dizer.
+      if (!recursoPorNome.has(chave)) recursoPorNome.set(chave, r.id);
+    }
+  }
+
+  const naoEncontrados = [...nomesPedidos].filter((n) => !recursoPorNome.has(normalizar(n)));
+  if (naoEncontrados.length > 0) {
+    avisos.push(
+      `Sem recurso cadastrado para ${naoEncontrados.join(", ")}. ` +
+        `Essas tarefas entraram sem responsável.`,
+    );
+  }
+
+  /** Quem tem filha: mãe não recebe duração, responsável nem término. */
+  const temFilha = new Set<number>();
+  d.linhas.forEach((l, i) => {
+    const proxima = d.linhas[i + 1];
+    if (proxima && proxima.nivel > l.nivel) temFilha.add(l.linha);
+  });
+
+  const idPorLinha = new Map<number, string>();
+
+  await emTransacao(async (tx) => {
+    if (d.substituir) {
+      // Desativa, não apaga: `baseline_tarefas` aponta para estes ids
+      // sem chave estrangeira, e apagar deixaria a foto do plano
+      // apontando para o vazio.
+      await tx.executar(
+        `UPDATE projeto_tarefas SET ativo = 0 WHERE projeto_id = :projetoId AND ativo = 1`,
+        { projetoId: d.projetoId },
+      );
+    }
+
+    const ultima = await tx.consultar<{ ordem: number }>(
+      `SELECT COALESCE(MAX(ordem), 0) AS ordem FROM projeto_tarefas WHERE projeto_id = :projetoId`,
+      { projetoId: d.projetoId },
+    );
+    let ordem = (ultima[0]?.ordem ?? 0) + 1;
+
+    /**
+     * Pilha de ancestrais, indexada por nível.
+     *
+     * `pilha[n - 1]` é a última tarefa vista no nível n. Uma linha de
+     * nível 3 é filha de `pilha[1]`. A leitura já garantiu que não há
+     * salto de nível, então a posição consultada sempre existe.
+     */
+    const pilha: string[] = [];
+
+    for (const l of d.linhas) {
+      const id = novoId();
+      idPorLinha.set(l.linha, id);
+
+      const mae = temFilha.has(l.linha);
+      const inicio = l.inicio ?? new Date(projeto.inicio);
+
+      await tx.executar(
+        `INSERT INTO projeto_tarefas
+           (id, projeto_id, pai_id, nome, inicio, fim, progresso, quadro, marco,
+            duracao, duracao_unidade, fim_fixado, ordem)
+         VALUES
+           (:id, :projetoId, :paiId, :nome, :inicio, :fim, 0, 'backlog', :marco,
+            :duracao, :unidade, :fimFixado, :ordem)`,
+        {
+          id,
+          projetoId: d.projetoId,
+          paiId: l.nivel === 1 ? null : (pilha[l.nivel - 2] ?? null),
+          nome: l.nome,
+          inicio,
+          // Sem término informado, nasce com um dia: a propagação do fim
+          // recalcula a partir da duração e dos responsáveis.
+          fim: mae ? inicio : (l.fim ?? inicio),
+          marco: deBool(l.marco),
+          // Mãe tem tudo derivado das filhas. Folha sem duração e sem
+          // término ganha uma jornada, como a inserção pela grade.
+          duracao: mae ? null : (l.duracao ?? (l.fim ? null : HORAS_POR_DIA)),
+          // Unidade acompanha a duração: sem duração gravada, gravar
+          // unidade deixaria lixo que a grade leria como "dias".
+          unidade: mae ? null : l.duracao !== null || !l.fim ? (l.unidade ?? "horas") : null,
+          fimFixado: deBool(!mae && l.fim !== null),
+          ordem,
+        },
+      );
+      ordem++;
+
+      pilha[l.nivel - 1] = id;
+      pilha.length = l.nivel;
+
+      if (!mae) {
+        for (const nome of new Set(l.responsaveis)) {
+          const recursoId = recursoPorNome.get(normalizar(nome));
+          if (!recursoId) continue;
+          await tx.executar(
+            `INSERT INTO tarefa_responsaveis (tarefa_id, recurso_id) VALUES (:t, :r)`,
+            { t: id, r: recursoId },
+          );
+        }
+      }
+    }
+
+    // As predecessoras só podem ser gravadas depois de todas as tarefas
+    // existirem: o arquivo aponta para números de linha, e o id da linha
+    // 9 não existe enquanto se insere a linha 3.
+    for (const l of d.linhas) {
+      const id = idPorLinha.get(l.linha);
+      if (!id) continue;
+
+      const vistas = new Set<string>();
+      for (const p of l.predecessoras) {
+        const alvo = idPorLinha.get(p.numeroDaLinha);
+        if (!alvo || alvo === id || vistas.has(alvo)) continue;
+        vistas.add(alvo);
+        await tx.executar(
+          `INSERT INTO tarefa_predecessoras (tarefa_id, predecessora_id, tipo, defasagem)
+           VALUES (:t, :p, :tipo, :defasagem)`,
+          { t: id, p: alvo, tipo: p.tipo, defasagem: p.defasagem },
+        );
+      }
+    }
+  });
+
+  await renumerarTarefas(d.projetoId);
+  await propagarCronograma(d.projetoId);
+
+  return { criadas: idPorLinha.size, avisos };
 }
