@@ -5,6 +5,15 @@ set local search_path = extensions, public;
 
 select plan(6);
 
+-- Precos de referencia deste teste (independe da tabela vigente)
+update public.planos set preco_mensal_centavos = case codigo
+    when 'itsm_essencial' then 7900 when 'itsm_pro' then 11900
+    when 'projetos_essencial' then 5900 when 'projetos_pro' then 9500
+    when 'suite_essencial' then 10900 when 'suite_pro' then 14500
+    else preco_mensal_centavos end;
+update public.planos_addons set preco_mensal_centavos = 4700 where codigo = 'ia';
+select app.recalcular_precos_anuais();
+
 create temp table hoje as select (now() at time zone 'America/Sao_Paulo')::date as d;
 grant select on hoje to authenticated;
 

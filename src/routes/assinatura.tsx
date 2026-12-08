@@ -12,6 +12,7 @@ export const Route = createFileRoute("/assinatura")({
 });
 
 const NOME_PLANO: Record<string, string> = {
+  itsm_gratis: "ITSM Grátis",
   itsm_essencial: "ITSM Essencial",
   itsm_pro: "ITSM Pro",
   projetos_essencial: "Projetos Essencial",
@@ -47,6 +48,9 @@ function mensagem(p: SituacaoPlano): string {
   }
   if (p.acesso === "total_com_aviso") {
     return "Há um pagamento pendente. Regularize para evitar o modo somente leitura.";
+  }
+  if (p.maxUsuarios !== null) {
+    return `Plano grátis: até ${p.maxUsuarios} analistas, sem prazo e sem cobrança. Para mais analistas, IA ou Projetos, mude de plano.`;
   }
   return "Sua assinatura está em dia.";
 }
@@ -99,7 +103,8 @@ function Assinatura() {
                 Usuários pagantes
               </p>
               <p className="mt-1 text-sm">
-                {p.usuariosPagantes} de {p.cortesia ? "ilimitados" : p.usuariosContratados}
+                {p.usuariosPagantes} de{" "}
+                {p.cortesia ? "ilimitados" : (p.maxUsuarios ?? p.usuariosContratados)}
               </p>
             </div>
             <div>

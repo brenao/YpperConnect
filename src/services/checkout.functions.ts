@@ -23,9 +23,12 @@ export const criarCheckoutFn = createServerFn({ method: "POST" })
           .refine(documentoValido, "CPF ou CNPJ inválido"),
         plano: z.string(),
         ciclo: z.enum(["mensal", "anual"]),
-        usuarios: z.number().int().min(3).max(500),
+        // Planos pagos: mínimo de 3 (conferido no servidor). Grátis: até 2.
+        usuarios: z.number().int().min(1).max(500),
         addonIa: z.boolean(),
         cupom: z.string().trim().toUpperCase().max(30).optional(),
+        /** Plano grátis (ITSM Essencial, até 2 analistas, sem cobrança). */
+        gratis: z.boolean().optional(),
         aceiteTermos: z.literal(true, {
           errorMap: () => ({ message: "Aceite os Termos de uso e a Política de privacidade." }),
         }),

@@ -20,6 +20,8 @@ export interface SituacaoPlano {
   acesso: AcessoPlano;
   usuariosContratados: number;
   usuariosPagantes: number;
+  /** Limite de analistas do plano (plano grátis); null = sem limite. */
+  maxUsuarios: number | null;
   testeAte: string | null;
   periodoFim: string | null;
   /** Último dia de acesso, quando há cancelamento agendado. */
@@ -62,6 +64,7 @@ export const SEM_PLANO: SituacaoPlano = {
   acesso: "bloqueado",
   usuariosContratados: 0,
   usuariosPagantes: 0,
+  maxUsuarios: null,
   testeAte: null,
   periodoFim: null,
   encerraEm: null,
@@ -80,6 +83,7 @@ export function paraSituacaoPlano(j: Record<string, unknown> | null | undefined)
     acesso: (j["acesso"] as AcessoPlano | undefined) ?? "bloqueado",
     usuariosContratados: Number(j["usuarios_contratados"] ?? 0),
     usuariosPagantes: Number(j["usuarios_pagantes"] ?? 0),
+    maxUsuarios: j["max_usuarios"] != null ? Number(j["max_usuarios"]) : null,
     testeAte: (j["teste_ate"] as string | null | undefined) ?? null,
     periodoFim: (j["periodo_fim"] as string | null | undefined) ?? null,
     encerraEm: (j["encerra_em"] as string | null | undefined) ?? null,

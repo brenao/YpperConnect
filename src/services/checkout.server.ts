@@ -64,7 +64,8 @@ export async function planosPublicos(): Promise<{
 }> {
   const sb = await admin();
   const [p, a, c] = await Promise.all([
-    sb.from("planos").select("*").eq("ativo", true).order("ordem"),
+    // Só os pagos: o plano grátis tem caminho próprio na contratação.
+    sb.from("planos").select("*").eq("ativo", true).gt("preco_mensal_centavos", 0).order("ordem"),
     sb.from("planos_addons").select("*").eq("codigo", "ia").single(),
     sb
       .from("parametros_comerciais")
@@ -108,6 +109,8 @@ export interface DadosCheckout {
   cupom?: string | undefined;
   /** Marcou "Li e aceito os Termos de uso e a Política de privacidade". */
   aceiteTermos: true;
+  /** Plano grátis: ITSM Essencial para até 2 analistas, sem cobrança. */
+  gratis?: boolean | undefined;
 }
 
 /** IP e navegador de quem contrata, para o registro do aceite. */
@@ -159,7 +162,7 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
   if (documento.length !== 11 && documento.length !== 14) {
     throw new ErroDominio("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).");
   }
-  if (d.usuarios < 3) throw new ErroDominio("O mínimo é de 3 usuários pagantes.");
+  if (!d.gratis && d.usuarios < 3) throw new ErroDominio("O mínimo é de 3 usuários pagantes.");
   if (d.aceiteTermos !== true) {
     throw new ErroDominio("Aceite os Termos de uso e a Política de privacidade.");
   }
@@ -168,6 +171,37 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
   const sb = await admin();
   const { prepararConta } = await import("@/repositories/usuarios.repo");
   const conta = await prepararConta(d.email, d.nome);
+
+  if (d.gratis) {
+    // Sem cupom, sem indicação e sem gateway: não há cobrança.
+    const { data: tenantGratis, error: erroGratis } = await sb.rpc(
+      "checkout_criar_empresa_gratis",
+      {
+        p_nome: d.empresa.trim(),
+        p_slug: slug,
+        p_admin: conta.id,
+        p_versao_termos: VERSAO_TERMOS,
+        p_ip: origem.ip,
+        p_user_agent: origem.userAgent,
+        p_documento: documento,
+      },
+    );
+    if (erroGratis) {
+      if (erroGratis.code === "23505")
+        throw new ErroDominio("Esse endereço já está em uso. Escolha outro.");
+      // CPF/CNPJ que já tem conta grátis.
+      if (erroGratis.code === "22023") throw new ErroDominio(erroGratis.message);
+      throw new Error(erroGratis.message);
+    }
+    await enviarBoasVindas(sb, {
+      tenantId: tenantGratis as string,
+      conta,
+      empresa: d.empresa,
+      email: d.email,
+      plano: "com o plano grátis do ITSM para até 2 analistas",
+    });
+    return { email: d.email.trim().toLowerCase() };
+  }
 
   const { data: tenantId, error } = await sb.rpc("checkout_criar_empresa", {
     p_nome: d.empresa.trim(),
@@ -268,22 +302,44 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
     });
   }
 
-  // Boas-vindas por e-mail (nunca o link na tela: quem digitou o e-mail
-  // pode não ser o dono dele).
   const { data: param } = await sb.from("parametros_comerciais").select("dias_teste").single();
   const diasTeste = Number(param?.dias_teste ?? 14);
-  const teste = `com ${diasTeste} dias de teste grátis`;
-  const corpo = conta.link
-    ? `Sua empresa ${d.empresa} foi criada no BeagleOne, ${teste}.\n\n` +
-      `Defina sua senha e entre:\n${conta.link}\n\n—\nBeagleOne`
-    : `Sua empresa ${d.empresa} foi criada no BeagleOne, ${teste}.\n\n` +
+  await enviarBoasVindas(sb, {
+    tenantId: tenantId as string,
+    conta,
+    empresa: d.empresa,
+    email: d.email,
+    plano: `com ${diasTeste} dias de teste grátis`,
+  });
+
+  return { email: d.email.trim().toLowerCase() };
+}
+
+/**
+ * Boas-vindas por e-mail (nunca o link na tela: quem digitou o e-mail
+ * pode não ser o dono dele).
+ */
+async function enviarBoasVindas(
+  sb: Awaited<ReturnType<typeof admin>>,
+  b: {
+    tenantId: string;
+    conta: { id: string; link: string | null };
+    empresa: string;
+    email: string;
+    plano: string;
+  },
+): Promise<void> {
+  const corpo = b.conta.link
+    ? `Sua empresa ${b.empresa} foi criada no BeagleOne, ${b.plano}.\n\n` +
+      `Defina sua senha e entre:\n${b.conta.link}\n\n—\nBeagleOne`
+    : `Sua empresa ${b.empresa} foi criada no BeagleOne, ${b.plano}.\n\n` +
       `Entre com a sua conta de sempre:\n${urlDoApp()}/login\n\n—\nBeagleOne`;
   await sb.from("notificacoes").insert({
-    tenant_id: tenantId,
+    tenant_id: b.tenantId,
     tipo: "boas_vindas",
-    destinatario_id: conta.id,
-    destinatario_email: d.email.trim().toLowerCase(),
-    assunto: `Bem-vindo ao BeagleOne · ${d.empresa}`,
+    destinatario_id: b.conta.id,
+    destinatario_email: b.email.trim().toLowerCase(),
+    assunto: `Bem-vindo ao BeagleOne · ${b.empresa}`,
     corpo,
   });
   try {
@@ -292,8 +348,6 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
   } catch (e) {
     console.error("Boas-vindas ficou na fila para nova tentativa:", e);
   }
-
-  return { email: d.email.trim().toLowerCase() };
 }
 
 /** Webhook: autentica, normaliza e aplica (idempotente no banco). */
