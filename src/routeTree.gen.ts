@@ -23,6 +23,7 @@ import { Route as DiretoriaRouteImport } from './routes/diretoria'
 import { Route as EsqueciSenhaRouteImport } from './routes/esqueci-senha'
 import { Route as GovernancaRouteImport } from './routes/governanca'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MudancasRouteImport } from './routes/mudancas'
 import { Route as PermissoesRouteImport } from './routes/permissoes'
 import { Route as ProjetosRouteImport } from './routes/projetos'
 import { Route as RecursosRouteImport } from './routes/recursos'
@@ -110,6 +111,11 @@ const GovernancaRoute = GovernancaRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MudancasRoute = MudancasRouteImport.update({
+  id: '/mudancas',
+  path: '/mudancas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PermissoesRoute = PermissoesRouteImport.update({
@@ -221,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/esqueci-senha': typeof EsqueciSenhaRoute
   '/governanca': typeof GovernancaRoute
   '/login': typeof LoginRoute
+  '/mudancas': typeof MudancasRoute
   '/permissoes': typeof PermissoesRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/esqueci-senha': typeof EsqueciSenhaRoute
   '/governanca': typeof GovernancaRoute
   '/login': typeof LoginRoute
+  '/mudancas': typeof MudancasRoute
   '/permissoes': typeof PermissoesRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
@@ -290,6 +298,7 @@ export interface FileRoutesById {
   '/esqueci-senha': typeof EsqueciSenhaRoute
   '/governanca': typeof GovernancaRoute
   '/login': typeof LoginRoute
+  '/mudancas': typeof MudancasRoute
   '/permissoes': typeof PermissoesRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/esqueci-senha'
     | '/governanca'
     | '/login'
+    | '/mudancas'
     | '/permissoes'
     | '/projetos'
     | '/recursos'
@@ -360,6 +370,7 @@ export interface FileRouteTypes {
     | '/esqueci-senha'
     | '/governanca'
     | '/login'
+    | '/mudancas'
     | '/permissoes'
     | '/projetos'
     | '/recursos'
@@ -394,6 +405,7 @@ export interface FileRouteTypes {
     | '/esqueci-senha'
     | '/governanca'
     | '/login'
+    | '/mudancas'
     | '/permissoes'
     | '/projetos'
     | '/recursos'
@@ -429,6 +441,7 @@ export interface RootRouteChildren {
   EsqueciSenhaRoute: typeof EsqueciSenhaRoute
   GovernancaRoute: typeof GovernancaRoute
   LoginRoute: typeof LoginRoute
+  MudancasRoute: typeof MudancasRoute
   PermissoesRoute: typeof PermissoesRoute
   ProjetosRoute: typeof ProjetosRoute
   RecursosRoute: typeof RecursosRoute
@@ -547,6 +560,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mudancas': {
+      id: '/mudancas'
+      path: '/mudancas'
+      fullPath: '/mudancas'
+      preLoaderRoute: typeof MudancasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/permissoes': {
@@ -693,6 +713,7 @@ const rootRouteChildren: RootRouteChildren = {
   EsqueciSenhaRoute: EsqueciSenhaRoute,
   GovernancaRoute: GovernancaRoute,
   LoginRoute: LoginRoute,
+  MudancasRoute: MudancasRoute,
   PermissoesRoute: PermissoesRoute,
   ProjetosRoute: ProjetosRoute,
   RecursosRoute: RecursosRoute,

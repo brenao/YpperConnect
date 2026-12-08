@@ -111,10 +111,14 @@ export type TipoNotificacao =
   /** Resposta do gerente ao pedido, endereçada a quem pediu. */
   | "acesso_decidido"
   /** Boas-vindas: empresa criada no checkout ou convite do administrador. */
-  | "boas_vindas";
+  | "boas_vindas"
+  /** Mudança enviada: pedido de voto aos aprovadores. */
+  | "mudanca_aprovacao"
+  /** Mudança aprovada ou rejeitada: aviso a quem pediu e ao responsável. */
+  | "mudanca_decidida";
 
 /** A que registro a notificação se refere. */
-export type ReferenciaNotificacao = "chamado" | "projeto" | "solicitacao_acesso";
+export type ReferenciaNotificacao = "chamado" | "projeto" | "solicitacao_acesso" | "mudanca";
 
 export interface NovaNotificacao {
   tipo: TipoNotificacao;

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Ticket,
+  GitPullRequestArrow,
   BookOpen,
   Boxes,
   GanttChartSquare,
@@ -52,6 +53,7 @@ const nav = [
   { to: "/diretoria", label: "Visão diretoria", icon: PieChart },
   { to: "/", label: "Visão geral", icon: LayoutDashboard },
   { to: "/chamados", label: "Chamados", icon: Ticket },
+  { to: "/mudancas", label: "Mudanças", icon: GitPullRequestArrow },
   { to: "/backlog", label: "Backlog de Projetos", icon: Inbox },
   { to: "/projetos", label: "Projetos e cronograma", icon: GanttChartSquare },
   { to: "/recursos", label: "Recursos e capacidade", icon: Users },

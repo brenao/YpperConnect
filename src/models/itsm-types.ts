@@ -308,6 +308,12 @@ export const APP_MODULES: AppModule[] = [
     grupo: "Operação",
   },
   {
+    key: "/mudancas",
+    label: "Mudanças",
+    descricao: "Pedido, aprovação pelo comitê e execução de mudanças.",
+    grupo: "Operação",
+  },
+  {
     key: "/catalogo",
     label: "Catálogo de serviços",
     descricao: "Serviços de TI publicados.",
