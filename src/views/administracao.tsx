@@ -23,6 +23,7 @@ import { AppShell } from "@/views/app-shell";
 import { PainelCalendario } from "@/views/calendario-admin";
 import { PainelFornecedores } from "@/views/fornecedores-admin";
 import { PainelDepartamentos } from "@/views/departamentos-admin";
+import { PainelTeams } from "@/views/teams-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1432,6 +1433,9 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
 
           {/* ----------------------------------------------- notificações */}
           <TabsContent value="notificacoes" className="mt-4 space-y-4">
+            {isAdmin ? <PainelTeams /> : null}
+
+            <h2 className="pt-2 text-sm font-semibold">E-mails</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               <Kpi label="Enviadas" value={String(notificacoes.data?.contagem["enviado"] ?? 0)} />
               <Kpi label="Pendentes" value={String(notificacoes.data?.contagem["pendente"] ?? 0)} />

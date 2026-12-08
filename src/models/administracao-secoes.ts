@@ -34,6 +34,6 @@ export const SECOES_ADMINISTRACAO: Record<
   },
   notificacoes: {
     titulo: "Notificações",
-    subtitulo: "Fila de e-mails, rotinas agendadas e servidor de envio",
+    subtitulo: "Avisos no Teams, fila de e-mails, rotinas agendadas e servidor de envio",
   },
 };

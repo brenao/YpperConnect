@@ -2,7 +2,7 @@ import type { Chamado } from "@/repositories/chamados.repo";
 import type { TipoNotificacao } from "@/repositories/notificacoes.repo";
 
 /**
- * Avisos por e-mail dos chamados. SOMENTE SERVIDOR.
+ * Avisos por e-mail (e no Teams) dos chamados. SOMENTE SERVIDOR.
  *
  * Regras de produto (quem recebe o quê):
  *
@@ -155,10 +155,16 @@ export async function avisarChamado(
   autorId: string,
   extra: { texto?: string | undefined; autorNome?: string | undefined } = {},
 ): Promise<void> {
+  let teams: Promise<void> | undefined;
   try {
     const { buscarChamado } = await import("@/repositories/chamados.repo");
     const c = await buscarChamado(chamadoId);
     if (!c) return;
+
+    // Teams: canal geral e canal da equipe. Corre junto com os e-mails e
+    // não depende deles (nunca lança erro).
+    const { avisarTeams } = await import("@/services/teams.server");
+    teams = avisarTeams(evento, c, extra);
 
     const equipe = await atendimento(c);
     const lista = mensagens(evento, c, equipe, extra)
@@ -199,5 +205,8 @@ export async function avisarChamado(
     await processarFila();
   } catch (e) {
     console.error(`Falha ao avisar evento "${evento}" do chamado ${chamadoId}`, e);
+  } finally {
+    // Os "return" acima (ninguém para avisar por e-mail) também esperam o Teams.
+    await teams;
   }
 }

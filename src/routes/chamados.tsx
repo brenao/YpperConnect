@@ -144,6 +144,11 @@ export const Route = createFileRoute("/chamados")({
       },
     ],
   }),
+  // ?id=... abre o chamado direto (links do Teams e dos e-mails).
+  validateSearch: (s: Record<string, unknown>): { id?: string } => {
+    const id = s["id"];
+    return typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? { id } : {};
+  },
   component: Chamados,
 });
 
@@ -178,7 +183,9 @@ function Chamados() {
   const [filtroResponsavel, setFiltroResponsavel] = useState<string>("todos");
   const [filtroPrioridade, setFiltroPrioridade] = useState<string>("todos");
   const [filtroOrigem, setFiltroOrigem] = useState<string>("todos");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const busca = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [selectedId, setSelectedId] = useState<string | null>(busca.id ?? null);
 
   /** Detalhe do chamado selecionado, com histórico. Só busca quando o painel abre. */
   const detalhe = useQuery({
@@ -725,7 +732,15 @@ function Chamados() {
         </div>
       </div>
 
-      <Sheet open={!!atual} onOpenChange={(o) => !o && setSelectedId(null)}>
+      <Sheet
+        open={!!atual}
+        onOpenChange={(o) => {
+          if (o) return;
+          setSelectedId(null);
+          // Tira o ?id= do endereço: recarregar a página não reabre o chamado.
+          if (busca.id) void navigate({ search: {}, replace: true });
+        }}
+      >
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {atual ? (
             <>
