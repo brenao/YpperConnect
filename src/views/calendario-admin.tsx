@@ -43,6 +43,7 @@ import {
 } from "@/services/calendario.functions";
 import { cn } from "@/lib/utils";
 import { ConfirmarExclusao } from "@/views/confirmar-exclusao";
+import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 /**
  * Calendário da instalação: localidades e feriados.
@@ -249,7 +250,14 @@ function LinhaLocalidade({ item: l, isAdmin }: { item: Localidade; isAdmin: bool
   });
 
   return (
-    <tr className={cn("border-b border-border/60", l.ativo ? "" : "opacity-60")}>
+    <tr
+      {...linhaEditavel()}
+      className={cn(
+        "border-b border-border/60",
+        CLASSE_LINHA_EDITAVEL,
+        l.ativo ? "" : "opacity-60",
+      )}
+    >
       <td className="px-4 py-2">
         <span className="flex items-center gap-2">
           <MapPin className="size-3.5 text-muted-foreground" />
@@ -288,7 +296,7 @@ function LinhaLocalidade({ item: l, isAdmin }: { item: Localidade; isAdmin: bool
             <DialogoLocalidade
               localidade={l}
               trigger={
-                <Button variant="ghost" size="icon" className="size-7" title="Editar">
+                <Button variant="ghost" size="icon" className="size-7" title="Editar" data-editar>
                   <Pencil className="size-3.5" />
                 </Button>
               }
@@ -506,7 +514,14 @@ function LinhaFeriado({
   });
 
   return (
-    <tr className={cn("border-b border-border/60", f.ativo ? "" : "opacity-60")}>
+    <tr
+      {...linhaEditavel()}
+      className={cn(
+        "border-b border-border/60",
+        CLASSE_LINHA_EDITAVEL,
+        f.ativo ? "" : "opacity-60",
+      )}
+    >
       <td className="px-4 py-2 font-mono text-xs">{formatar(f.data, f.recorrente)}</td>
       <td className="px-4 py-2">
         <span className="flex items-center gap-2">
@@ -529,7 +544,7 @@ function LinhaFeriado({
               feriado={f}
               localidades={localidades}
               trigger={
-                <Button variant="ghost" size="icon" className="size-7" title="Editar">
+                <Button variant="ghost" size="icon" className="size-7" title="Editar" data-editar>
                   <Pencil className="size-3.5" />
                 </Button>
               }

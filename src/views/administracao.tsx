@@ -85,6 +85,7 @@ import {
   type SistemaUpdateInput,
   type AtivoInput,
 } from "@/services/cadastros.functions";
+import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 /** Radix não aceita SelectItem com value vazio. */
 const SEM = "__nenhum__";
@@ -1326,7 +1327,12 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
                   {sistemasFiltrados.map((s) => (
                     <tr
                       key={s.id}
-                      className={`border-b border-border/60 ${s.ativo ? "" : "opacity-60"}`}
+                      {...linhaEditavel(isAdmin)}
+                      className={cn(
+                        "border-b border-border/60",
+                        isAdmin ? CLASSE_LINHA_EDITAVEL : "",
+                        s.ativo ? "" : "opacity-60",
+                      )}
                     >
                       <td className="px-4 py-2">
                         <span className="block">{s.nome}</span>
@@ -1367,6 +1373,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
                                   size="icon"
                                   className="size-7"
                                   title="Editar"
+                                  data-editar
                                 >
                                   <Pencil className="size-3.5" />
                                 </Button>

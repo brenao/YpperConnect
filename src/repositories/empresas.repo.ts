@@ -183,6 +183,61 @@ export async function resumoEmpresa(ctx: ContextoUsuario, id: string): Promise<R
   };
 }
 
+export interface AdministradorEmpresa {
+  nome: string;
+  email: string | null;
+  jaEntrou: boolean;
+}
+
+/** Administradores ativos da empresa, para a tela de edição. */
+export async function administradoresEmpresa(
+  ctx: ContextoUsuario,
+  tenantId: string,
+): Promise<AdministradorEmpresa[]> {
+  exigirOperador(ctx);
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const sb = getSupabaseAdmin();
+  const m = await sb
+    .from("tenant_membros")
+    .select("usuario_id")
+    .eq("tenant_id", tenantId)
+    .eq("admin", true)
+    .eq("ativo", true);
+  if (m.error) throw new Error(m.error.message);
+  const ids = (m.data ?? []).map((x) => x.usuario_id as string);
+  if (ids.length === 0) return [];
+  const u = await sb.from("usuarios").select("id, nome, email").in("id", ids);
+  if (u.error) throw new Error(u.error.message);
+  const lista: AdministradorEmpresa[] = [];
+  for (const p of u.data ?? []) {
+    const conta = await sb.auth.admin.getUserById(p.id as string);
+    lista.push({
+      nome: p.nome as string,
+      email: (p.email as string | null) ?? null,
+      jaEntrou: Boolean(conta.data.user?.last_sign_in_at),
+    });
+  }
+  return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** Nome e CNPJ. O identificador não muda (é a chave da empresa na sessão). */
+export async function atualizarEmpresa(
+  ctx: ContextoUsuario,
+  id: string,
+  d: { nome: string; cnpj: string },
+): Promise<void> {
+  exigirOperador(ctx);
+  if (d.nome.trim().length < 2) throw new ErroDominio("Informe o nome da empresa");
+  const cnpj = somenteDigitos(d.cnpj);
+  if (!cnpjValido(cnpj)) throw new ErroDominio("CNPJ inválido.");
+  const { error } = await getSupabaseServerClient().rpc("atualizar_empresa", {
+    p_id: id,
+    p_nome: d.nome.trim(),
+    p_cnpj: cnpj,
+  });
+  if (error) falha(error);
+}
+
 /** Exclusão lógica. `confirmacao` precisa ser o identificador (slug) da empresa. */
 export async function excluirEmpresa(
   ctx: ContextoUsuario,

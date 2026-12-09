@@ -44,6 +44,7 @@ import type {
   ParametrosComerciais,
   Plano,
 } from "@/repositories/comercial.repo";
+import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 export const Route = createFileRoute("/plataforma/comercial")({
   head: () => ({ meta: [{ title: "Comercial · Plataforma · BeagleOne" }] }),
@@ -765,7 +766,11 @@ function Comercial() {
                   </thead>
                   <tbody>
                     {d.assinaturas.map((a) => (
-                      <tr key={a.tenantId} className="border-b border-border/60">
+                      <tr
+                        key={a.tenantId}
+                        {...linhaEditavel(Boolean(a.plano))}
+                        className={`border-b border-border/60 ${a.plano ? CLASSE_LINHA_EDITAVEL : ""}`}
+                      >
                         <td className="px-4 py-2">{a.empresa}</td>
                         <td className="px-4 py-2">
                           {d.planos.find((p) => p.codigo === a.plano)?.nome ?? "—"}
@@ -797,6 +802,7 @@ function Comercial() {
                               size="icon"
                               className="size-7"
                               title="Ajustar assinatura"
+                              data-editar
                               onClick={() => setEditando(a)}
                             >
                               <Pencil className="size-3.5" />
@@ -834,7 +840,8 @@ function Comercial() {
                     {d.afiliados.map((a) => (
                       <tr
                         key={a.id}
-                        className={`border-b border-border/60 ${a.ativo ? "" : "opacity-60"}`}
+                        {...linhaEditavel()}
+                        className={`border-b border-border/60 ${CLASSE_LINHA_EDITAVEL} ${a.ativo ? "" : "opacity-60"}`}
                       >
                         <td className="px-4 py-2">
                           {a.nome}
@@ -886,6 +893,7 @@ function Comercial() {
                             size="icon"
                             className="size-7"
                             title="Editar afiliado"
+                            data-editar
                             onClick={() => setEditandoAfiliado(a)}
                           >
                             <Pencil className="size-3.5" />

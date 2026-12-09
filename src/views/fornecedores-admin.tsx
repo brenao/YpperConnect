@@ -27,6 +27,7 @@ import {
   type FornecedorUpdateInput,
 } from "@/services/recursos.functions";
 import { cn } from "@/lib/utils";
+import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 /**
  * Fornecedores: as empresas que fornecem gente para os projetos.
@@ -135,7 +136,14 @@ function LinhaFornecedor({ item: f, isAdmin }: { item: Fornecedor; isAdmin: bool
   });
 
   return (
-    <tr className={cn("border-b border-border/60", f.ativo ? "" : "opacity-60")}>
+    <tr
+      {...linhaEditavel()}
+      className={cn(
+        "border-b border-border/60",
+        CLASSE_LINHA_EDITAVEL,
+        f.ativo ? "" : "opacity-60",
+      )}
+    >
       <td className="px-4 py-2">
         <span className="flex items-center gap-2">
           <Building2 className="size-3.5 shrink-0 text-muted-foreground" />
@@ -175,7 +183,7 @@ function LinhaFornecedor({ item: f, isAdmin }: { item: Fornecedor; isAdmin: bool
             <DialogoFornecedor
               fornecedor={f}
               trigger={
-                <Button variant="ghost" size="icon" className="size-7" title="Editar">
+                <Button variant="ghost" size="icon" className="size-7" title="Editar" data-editar>
                   <Pencil className="size-3.5" />
                 </Button>
               }

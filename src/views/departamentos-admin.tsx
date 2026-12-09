@@ -28,6 +28,7 @@ import {
   excluirDepartamentoFn,
 } from "@/services/cadastros.functions";
 import { cn } from "@/lib/utils";
+import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 /**
  * Departamentos da empresa.
@@ -161,7 +162,14 @@ function LinhaDepartamento({
   });
 
   return (
-    <tr className={cn("border-b border-border/60", d.ativo ? "" : "opacity-60")}>
+    <tr
+      {...linhaEditavel()}
+      className={cn(
+        "border-b border-border/60",
+        CLASSE_LINHA_EDITAVEL,
+        d.ativo ? "" : "opacity-60",
+      )}
+    >
       <td className="px-4 py-2">{d.nome}</td>
       <td className="px-4 py-2">
         {d.ti ? (
@@ -179,7 +187,7 @@ function LinhaDepartamento({
             <DialogoDepartamento
               departamento={d}
               trigger={
-                <Button variant="ghost" size="icon" className="size-7" title="Editar">
+                <Button variant="ghost" size="icon" className="size-7" title="Editar" data-editar>
                   <Pencil className="size-3.5" />
                 </Button>
               }

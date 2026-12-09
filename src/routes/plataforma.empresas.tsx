@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Loader2, Mail, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +21,8 @@ import { sessaoFn } from "@/services/sessao.functions";
 import { cnpjValido, somenteDigitos } from "@/lib/documento";
 import {
   criarEmpresaFn,
+  atualizarEmpresaFn,
+  administradoresEmpresaFn,
   reenviarAcessoEmpresaFn,
   excluirEmpresaFn,
   listarEmpresasFn,
@@ -214,6 +216,174 @@ function DialogNovaEmpresa({
   );
 }
 
+function DialogEditarEmpresa({
+  empresa,
+  onFechar,
+  onReenviar,
+  reenviando,
+}: {
+  empresa: Empresa | null;
+  onFechar: () => void;
+  onReenviar: (id: string) => void;
+  reenviando: boolean;
+}) {
+  const qc = useQueryClient();
+  const erro = useErro();
+  const [nome, setNome] = useState("");
+  const [cnpj, setCnpj] = useState("");
+
+  useEffect(() => {
+    if (!empresa) return;
+    setNome(empresa.nome);
+    setCnpj(empresa.cnpj ? formatarCnpj(empresa.cnpj) : "");
+  }, [empresa]);
+
+  const admins = useQuery({
+    queryKey: ["admins-empresa", empresa?.id],
+    queryFn: () => administradoresEmpresaFn({ data: { id: empresa!.id } }),
+    enabled: empresa !== null,
+  });
+
+  const salvar = useMutation({
+    mutationFn: () => atualizarEmpresaFn({ data: { id: empresa!.id, nome, cnpj } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["empresas"] });
+      qc.invalidateQueries({ queryKey: ["sessao"] });
+      toast.success("Empresa atualizada");
+      onFechar();
+    },
+    onError: erro,
+  });
+
+  const cnpjOk = cnpjValido(cnpj);
+
+  function aoEnviar(e: FormEvent) {
+    e.preventDefault();
+    if (!cnpjOk) {
+      toast.error("CNPJ inválido", { description: "Confira os 14 dígitos." });
+      return;
+    }
+    salvar.mutate();
+  }
+
+  return (
+    <Dialog open={empresa !== null} onOpenChange={(v) => (v ? null : onFechar())}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Editar empresa</DialogTitle>
+          <DialogDescription>
+            Criada em {empresa ? new Date(empresa.criadoEm).toLocaleDateString("pt-BR") : ""} ·{" "}
+            {empresa?.usuarios ?? 0} {empresa?.usuarios === 1 ? "usuário" : "usuários"} ·{" "}
+            {empresa?.chamados ?? 0} {empresa?.chamados === 1 ? "chamado" : "chamados"}
+          </DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={aoEnviar}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="editar-nome">Nome da empresa</Label>
+              <Input
+                id="editar-nome"
+                required
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="editar-slug">Identificador</Label>
+              <Input
+                id="editar-slug"
+                value={empresa?.slug ?? ""}
+                readOnly
+                disabled
+                className="font-mono"
+              />
+            </div>
+          </div>
+          <p className="-mt-2 text-xs text-muted-foreground">
+            O identificador não muda: é a chave da empresa no sistema.
+          </p>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="editar-cnpj">CNPJ</Label>
+            <Input
+              id="editar-cnpj"
+              required
+              inputMode="numeric"
+              placeholder="00.000.000/0000-00"
+              value={cnpj}
+              className="font-mono"
+              aria-invalid={cnpj.length >= 18 && !cnpjOk}
+              onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
+            />
+            {cnpj.length >= 18 && !cnpjOk ? (
+              <p className="text-xs text-destructive">CNPJ inválido. Confira os dígitos.</p>
+            ) : !empresa?.cnpj ? (
+              <p className="text-xs text-muted-foreground">Esta empresa ainda não tem CNPJ.</p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Administradores</Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1.5 text-xs"
+                disabled={!empresa || reenviando}
+                onClick={() => empresa && onReenviar(empresa.id)}
+              >
+                {reenviando ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Mail className="size-3.5" />
+                )}
+                Reenviar acesso
+              </Button>
+            </div>
+            {admins.isPending ? (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" /> Carregando...
+              </p>
+            ) : (admins.data ?? []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">Nenhum administrador ativo.</p>
+            ) : (
+              <ul className="divide-y divide-border rounded-md border border-border text-sm">
+                {(admins.data ?? []).map((a) => (
+                  <li
+                    key={a.email ?? a.nome}
+                    className="flex items-center justify-between gap-2 px-3 py-2"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{a.nome}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {a.email ?? "—"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {a.jaEntrou ? "já entrou" : "ainda não entrou"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onFechar}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={salvar.isPending} className="gap-2">
+              {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              Salvar
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Empresas() {
   const qc = useQueryClient();
   const erro = useErro();
@@ -227,6 +397,7 @@ function Empresas() {
   });
 
   const [criando, setCriando] = useState(false);
+  const [editando, setEditando] = useState<Empresa | null>(null);
   const [link, setLink] = useState<{ url: string; titulo: string } | null>(null);
 
   // Exclusão: confirmação com resumo do que a empresa tem, e o endereço
@@ -304,7 +475,19 @@ function Empresas() {
               </thead>
               <tbody>
                 {(empresas.data ?? []).map((e) => (
-                  <tr key={e.id} className="border-b border-border/60">
+                  <tr
+                    key={e.id}
+                    className="cursor-pointer border-b border-border/60 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                    tabIndex={0}
+                    title="Editar empresa"
+                    onClick={() => setEditando(e)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === "Enter" || ev.key === " ") {
+                        ev.preventDefault();
+                        setEditando(e);
+                      }
+                    }}
+                  >
                     <td className="px-4 py-2">
                       <span className="flex items-center gap-2">
                         <Building2 className="size-4 text-muted-foreground" />
@@ -324,7 +507,12 @@ function Empresas() {
                       {new Date(e.criadoEm).toLocaleDateString("pt-BR")}
                     </td>
                     <td className="px-4 py-2">
-                      <span className="flex justify-end gap-1">
+                      {/* Ações da linha não abrem a edição. */}
+                      <span
+                        className="flex justify-end gap-1"
+                        onClick={(ev) => ev.stopPropagation()}
+                        onKeyDown={(ev) => ev.stopPropagation()}
+                      >
                         <Button
                           variant="ghost"
                           size="icon"
@@ -365,6 +553,12 @@ function Empresas() {
         onLink={(url) => setLink({ url, titulo: "Link de acesso (também enviado por e-mail)" })}
       />
       <DialogLink link={link} onFechar={() => setLink(null)} />
+      <DialogEditarEmpresa
+        empresa={editando}
+        onFechar={() => setEditando(null)}
+        onReenviar={(id) => reenviar.mutate(id)}
+        reenviando={reenviar.isPending}
+      />
       {excluindo ? (
         <ConfirmarExclusao
           key={excluindo.id}

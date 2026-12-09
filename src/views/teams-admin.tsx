@@ -46,6 +46,7 @@ import {
   testarCanalTeamsFn,
 } from "@/services/teams.functions";
 import { cn } from "@/lib/utils";
+import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 /**
  * Avisos de chamados em canais do Microsoft Teams.
@@ -181,7 +182,14 @@ function LinhaCanal({
   });
 
   return (
-    <tr className={cn("border-b border-border/60 align-top", k.ativo ? "" : "opacity-60")}>
+    <tr
+      {...linhaEditavel()}
+      className={cn(
+        "border-b border-border/60 align-top",
+        CLASSE_LINHA_EDITAVEL,
+        k.ativo ? "" : "opacity-60",
+      )}
+    >
       <td className="px-4 py-2">
         <span className="block font-medium">{k.nome}</span>
         <span className="block text-[11px] text-muted-foreground">
@@ -230,7 +238,7 @@ function LinhaCanal({
             canal={k}
             canais={canais}
             trigger={
-              <Button variant="ghost" size="icon" className="size-7" title="Editar">
+              <Button variant="ghost" size="icon" className="size-7" title="Editar" data-editar>
                 <Pencil className="size-3.5" />
               </Button>
             }

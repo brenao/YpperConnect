@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(11);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000008a', 'op@ypper.com'),
@@ -43,6 +43,23 @@ select throws_ok($$select public.criar_empresa('Outra', 'nova8', '00000000-0000-
 select ok(exists(select 1 from public.listar_empresas()
                   where slug = 'nova8' and usuarios = 1 and cnpj = '11222333000181'),
           'Lista mostra a empresa nova com o administrador e o CNPJ');
+
+-- 12: operador edita nome e CNPJ
+select lives_ok($$select public.atualizar_empresa((select id from public.listar_empresas() where slug = 'nova8'),
+                                                  'Nova Empresa SA', '44.555.666/0001-81')$$,
+                'Operador edita nome e CNPJ');
+-- 13
+select ok(exists(select 1 from public.listar_empresas()
+                  where slug = 'nova8' and nome = 'Nova Empresa SA' and cnpj = '44555666000181'),
+          'Edicao gravada');
+-- 14
+select throws_ok($$select public.atualizar_empresa((select id from public.listar_empresas() where slug = 'nova8'),
+                                                   'Nome ok', '11222333000182')$$,
+                 '22023', 'CNPJ inválido.', 'Edicao recusa CNPJ invalido');
+-- 15: o CNPJ volta para o original (os testes seguintes contam com ele)
+select lives_ok($$select public.atualizar_empresa((select id from public.listar_empresas() where slug = 'nova8'),
+                                                  'Nova Empresa', '11222333000181')$$,
+                'Edicao devolve o CNPJ original');
 
 -- 8
 select throws_ok($$select public.criar_empresa('Outra', 'outra8', '00000000-0000-0000-0000-00000000008c', '11222333000181')$$,

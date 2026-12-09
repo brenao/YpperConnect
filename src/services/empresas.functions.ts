@@ -37,6 +37,27 @@ export const reenviarAcessoEmpresaFn = createServerFn({ method: "POST" })
     enviados: await (await repo()).reenviarAcesso(await ctx(), data.id),
   }));
 
+export const administradoresEmpresaFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => (await repo()).administradoresEmpresa(await ctx(), data.id));
+
+export const atualizarEmpresaFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string(),
+        nome: z.string().trim().min(2, "Informe o nome da empresa"),
+        cnpj: z.string().trim().refine(cnpjValido, "CNPJ inválido"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    await (
+      await repo()
+    ).atualizarEmpresa(await ctx(), data.id, { nome: data.nome, cnpj: data.cnpj });
+    return { ok: true };
+  });
+
 export const resumoEmpresaFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
   .handler(async ({ data }) => (await repo()).resumoEmpresa(await ctx(), data.id));
