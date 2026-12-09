@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { listarPendentes, marcarEnviada, marcarErro } from "@/repositories/notificacoes.repo";
+import { textoParaHtml } from "./email-html";
 
 /**
  * Processador da fila de e-mails. SOMENTE SERVIDOR.
@@ -46,7 +47,13 @@ const resend: Provedor = {
         // gera e-mail duplicado: o Resend ignora a chave repetida por 24h.
         "idempotency-key": `notificacao-${m.id}`,
       },
-      body: JSON.stringify({ from: remetente(), to: [m.para], subject: m.assunto, text: m.texto }),
+      body: JSON.stringify({
+        from: remetente(),
+        to: [m.para],
+        subject: m.assunto,
+        text: m.texto,
+        html: textoParaHtml(m.assunto, m.texto),
+      }),
     });
     if (!r.ok) {
       const corpo = await r.text();
@@ -101,6 +108,7 @@ const smtp: Provedor = {
       to: m.para,
       subject: m.assunto,
       text: m.texto,
+      html: textoParaHtml(m.assunto, m.texto),
     });
   },
   async testar() {

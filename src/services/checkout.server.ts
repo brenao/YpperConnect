@@ -219,6 +219,7 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
       conta,
       empresa: d.empresa,
       email: d.email,
+      nome: d.nome,
       plano: "com o plano grátis do ITSM para até 2 analistas",
     });
     return { email: d.email.trim().toLowerCase() };
@@ -334,6 +335,7 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
     conta,
     empresa: d.empresa,
     email: d.email,
+    nome: d.nome,
     plano: `com ${diasTeste} dias de teste grátis`,
   });
 
@@ -351,20 +353,24 @@ async function enviarBoasVindas(
     conta: { id: string; link: string | null };
     empresa: string;
     email: string;
+    nome: string;
     plano: string;
   },
 ): Promise<void> {
-  const corpo = b.conta.link
-    ? `Sua empresa ${b.empresa} foi criada no BeagleOne, ${b.plano}.\n\n` +
-      `Defina sua senha e entre:\n${b.conta.link}\n\n—\nBeagleOne`
-    : `Sua empresa ${b.empresa} foi criada no BeagleOne, ${b.plano}.\n\n` +
-      `Entre com a sua conta de sempre:\n${urlDoApp()}/login\n\n—\nBeagleOne`;
+  const { mensagemBoasVindas } = await import("@/services/acesso.server");
+  const corpo = mensagemBoasVindas({
+    nome: b.nome,
+    empresa: b.empresa,
+    link: b.conta.link,
+    login: `${urlDoApp()}/login`,
+    detalhe: `Sua conta foi criada ${b.plano}.`,
+  });
   await sb.from("notificacoes").insert({
     tenant_id: b.tenantId,
     tipo: "boas_vindas",
     destinatario_id: b.conta.id,
     destinatario_email: b.email.trim().toLowerCase(),
-    assunto: `Bem-vindo ao BeagleOne · ${b.empresa}`,
+    assunto: `Boas-vindas ao BeagleOne · ${b.empresa}`,
     corpo,
   });
   try {

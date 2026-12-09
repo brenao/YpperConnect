@@ -183,6 +183,11 @@ export async function avisarChamado(
       .eq("ativo", true);
     const emailDe = new Map((pessoas ?? []).map((p) => [p.id as string, p.email as string | null]));
 
+    // Link direto para o chamado, antes do rodapé (vira botão no e-mail).
+    const { urlDoApp } = await import("@/repositories/usuarios.repo");
+    const link = `${urlDoApp()}/chamados?id=${encodeURIComponent(c.id)}`;
+    const comLink = (corpo: string) => corpo.replace(RODAPE, `\n\n${link}${RODAPE}`);
+
     const { enfileirar } = await import("@/repositories/notificacoes.repo");
     for (const m of lista) {
       for (const id of m.para) {
@@ -193,7 +198,7 @@ export async function avisarChamado(
           destinatarioId: id,
           destinatarioEmail: email,
           assunto: m.assunto,
-          corpo: m.corpo,
+          corpo: comLink(m.corpo),
           referenciaTipo: "chamado",
           referenciaId: c.id,
         });
