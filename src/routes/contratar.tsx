@@ -273,7 +273,7 @@ function Contratar() {
 
   const faltando = [
     !f.empresa.trim() && "nome da empresa",
-    !f.slug.trim() && "endereço",
+    !f.slug.trim() && "identificador da empresa",
     !f.nome.trim() && "seu nome",
     !/^\S+@\S+\.\S+$/.test(f.email.trim()) && "e-mail",
     !docOk && "CPF ou CNPJ",
@@ -551,8 +551,8 @@ function Contratar() {
                       </Campo>
                       <Campo
                         id="slug"
-                        rotulo="Endereço no sistema"
-                        ajuda="Só letras minúsculas, números e hífen."
+                        rotulo="Identificador da empresa"
+                        ajuda="Uso interno, sugerido a partir do nome. Só letras minúsculas, números e hífen."
                       >
                         <input
                           id="slug"

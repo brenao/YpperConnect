@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Loader2, Plus, Trash2 } from "lucide-react";
+import { Building2, Loader2, Mail, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { DialogLink } from "@/views/dialog-link";
 import { sessaoFn } from "@/services/sessao.functions";
 import {
   criarEmpresaFn,
+  reenviarAcessoEmpresaFn,
   excluirEmpresaFn,
   listarEmpresasFn,
   resumoEmpresaFn,
@@ -80,7 +81,11 @@ function DialogNovaEmpresa({
     mutationFn: () => criarEmpresaFn({ data: { nome, slug, adminNome, adminEmail } }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["empresas"] });
-      toast.success("Empresa criada");
+      toast.success("Empresa criada", {
+        description: r.emailEnviado
+          ? `Acesso enviado por e-mail para ${adminEmail.trim().toLowerCase()}.`
+          : "Não foi possível enviar o e-mail agora. Use “Reenviar acesso” na lista.",
+      });
       limpar();
       onFechar();
       if (r.link) onLink(r.link);
@@ -100,7 +105,7 @@ function DialogNovaEmpresa({
           <DialogTitle>Nova empresa</DialogTitle>
           <DialogDescription>
             A empresa nasce pronta para uso: perfis, equipes, catálogo, calendário e feriados
-            nacionais. O primeiro administrador recebe um link para criar a senha.
+            nacionais. O primeiro administrador recebe por e-mail o link para criar a senha.
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={aoEnviar}>
@@ -118,7 +123,7 @@ function DialogNovaEmpresa({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="empresa-slug">Endereço</Label>
+              <Label htmlFor="empresa-slug">Identificador</Label>
               <Input
                 id="empresa-slug"
                 required
@@ -132,7 +137,7 @@ function DialogNovaEmpresa({
             </div>
           </div>
           <p className="-mt-2 text-xs text-muted-foreground">
-            O endereço identifica a empresa e não se repete. Minúsculas, números e hífen.
+            Uso interno: não aparece para o cliente e não se repete. Minúsculas, números e hífen.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -204,6 +209,12 @@ function Empresas() {
     onError: erro,
   });
 
+  const reenviar = useMutation({
+    mutationFn: (id: string) => reenviarAcessoEmpresaFn({ data: { id } }),
+    onSuccess: (r) => toast.success("Acesso reenviado", { description: r.enviados.join(", ") }),
+    onError: erro,
+  });
+
   const vinculos: string[] = [];
   if (resumo.data) {
     const r = resumo.data;
@@ -244,7 +255,7 @@ function Empresas() {
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2 font-medium">Empresa</th>
-                  <th className="px-4 py-2 font-medium">Endereço</th>
+                  <th className="px-4 py-2 font-medium">Identificador</th>
                   <th className="px-4 py-2 font-medium">Usuários</th>
                   <th className="px-4 py-2 font-medium">Chamados</th>
                   <th className="px-4 py-2 font-medium">Criada em</th>
@@ -270,7 +281,21 @@ function Empresas() {
                       {new Date(e.criadoEm).toLocaleDateString("pt-BR")}
                     </td>
                     <td className="px-4 py-2">
-                      <span className="flex justify-end">
+                      <span className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-7 text-muted-foreground"
+                          title="Reenviar acesso ao administrador"
+                          disabled={reenviar.isPending}
+                          onClick={() => reenviar.mutate(e.id)}
+                        >
+                          {reenviar.isPending && reenviar.variables === e.id ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Mail className="size-3.5" />
+                          )}
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -294,7 +319,7 @@ function Empresas() {
       <DialogNovaEmpresa
         aberto={criando}
         onFechar={() => setCriando(false)}
-        onLink={(url) => setLink({ url, titulo: "Convite do administrador" })}
+        onLink={(url) => setLink({ url, titulo: "Link de acesso (também enviado por e-mail)" })}
       />
       <DialogLink link={link} onFechar={() => setLink(null)} />
       {excluindo ? (

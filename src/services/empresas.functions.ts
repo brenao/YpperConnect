@@ -29,6 +29,12 @@ export const criarEmpresaFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => (await repo()).criarEmpresa(await ctx(), data));
 
+export const reenviarAcessoEmpresaFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => ({
+    enviados: await (await repo()).reenviarAcesso(await ctx(), data.id),
+  }));
+
 export const resumoEmpresaFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
   .handler(async ({ data }) => (await repo()).resumoEmpresa(await ctx(), data.id));

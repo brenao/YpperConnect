@@ -156,7 +156,9 @@ function urlDoApp(): string {
 export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }> {
   const slug = d.slug.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) {
-    throw new ErroDominio("Endereço inválido: 3 a 50 caracteres, minúsculas, números e hífen.");
+    throw new ErroDominio(
+      "Identificador inválido: 3 a 50 caracteres, minúsculas, números e hífen.",
+    );
   }
   const documento = d.cpfCnpj.replace(/\D/g, "");
   if (documento.length !== 11 && documento.length !== 14) {
@@ -188,7 +190,7 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
     );
     if (erroGratis) {
       if (erroGratis.code === "23505")
-        throw new ErroDominio("Esse endereço já está em uso. Escolha outro.");
+        throw new ErroDominio("Esse identificador já está em uso. Escolha outro.");
       // CPF/CNPJ que já tem conta grátis.
       if (erroGratis.code === "22023") throw new ErroDominio(erroGratis.message);
       throw new Error(erroGratis.message);
@@ -222,7 +224,7 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
   });
   if (error) {
     if (error.code === "23505")
-      throw new ErroDominio("Esse endereço já está em uso. Escolha outro.");
+      throw new ErroDominio("Esse identificador já está em uso. Escolha outro.");
     if (error.code === "P0001") throw new ErroDominio("Plano inválido.");
     // Cupom inexistente, inativo ou do próprio afiliado.
     if (error.code === "22023") throw new ErroDominio(error.message);

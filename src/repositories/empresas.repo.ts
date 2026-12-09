@@ -52,11 +52,11 @@ export async function listarEmpresas(ctx: ContextoUsuario): Promise<Empresa[]> {
   }));
 }
 
-/** Endereço da empresa: minúsculas, números e hífen, de 3 a 50 caracteres. */
+/** Identificador da empresa (uso interno): minúsculas, números e hífen, de 3 a 50 caracteres. */
 export function validarSlug(slug: string): void {
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) {
     throw new ErroDominio(
-      "Endereço inválido: use de 3 a 50 caracteres, só letras minúsculas, números e hífen.",
+      "Identificador inválido: use de 3 a 50 caracteres, só letras minúsculas, números e hífen.",
     );
   }
 }
@@ -68,7 +68,7 @@ export function validarSlug(slug: string): void {
 export async function criarEmpresa(
   ctx: ContextoUsuario,
   d: { nome: string; slug: string; adminNome: string; adminEmail: string },
-): Promise<{ id: string; link: string | null }> {
+): Promise<{ id: string; link: string | null; emailEnviado: boolean }> {
   exigirOperador(ctx);
   if (d.nome.trim().length < 2) throw new ErroDominio("Informe o nome da empresa");
   const slug = d.slug.trim().toLowerCase();
@@ -83,7 +83,72 @@ export async function criarEmpresa(
     p_admin: conta.id,
   });
   if (error) falha(error);
-  return { id: data as string, link: conta.link };
+
+  // O administrador recebe o acesso por e-mail. Falha no envio não desfaz
+  // a empresa: o link também volta para a tela e há "Reenviar acesso".
+  let emailEnviado = true;
+  try {
+    const { enviarEmailAcesso } = await import("@/services/acesso.server");
+    await enviarEmailAcesso({
+      tenantId: data as string,
+      empresa: d.nome.trim(),
+      usuarioId: conta.id,
+      email: d.adminEmail,
+      nome: d.adminNome,
+      link: conta.link,
+    });
+  } catch (e) {
+    emailEnviado = false;
+    console.error("Falha ao enviar o acesso do administrador", e);
+  }
+  return { id: data as string, link: conta.link, emailEnviado };
+}
+
+/**
+ * Reenvia o acesso aos administradores ativos da empresa. Quem nunca
+ * entrou recebe um link novo para criar a senha; quem já entrou recebe
+ * o endereço de login.
+ */
+export async function reenviarAcesso(ctx: ContextoUsuario, tenantId: string): Promise<string[]> {
+  exigirOperador(ctx);
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const sb = getSupabaseAdmin();
+
+  const t = await sb.from("tenants").select("nome").eq("id", tenantId).maybeSingle();
+  if (t.error) throw new Error(t.error.message);
+  if (!t.data) throw new ErroDominio("Empresa não encontrada.");
+
+  const m = await sb
+    .from("tenant_membros")
+    .select("usuario_id")
+    .eq("tenant_id", tenantId)
+    .eq("admin", true)
+    .eq("ativo", true);
+  if (m.error) throw new Error(m.error.message);
+  const ids = (m.data ?? []).map((x) => x.usuario_id as string);
+  if (ids.length === 0) throw new ErroDominio("A empresa não tem administrador ativo.");
+
+  const u = await sb.from("usuarios").select("id, nome, email").in("id", ids).eq("ativo", true);
+  if (u.error) throw new Error(u.error.message);
+
+  const { prepararConta } = await import("./usuarios.repo");
+  const { enviarEmailAcesso } = await import("@/services/acesso.server");
+  const enviados: string[] = [];
+  for (const p of u.data ?? []) {
+    if (!p.email) continue;
+    const conta = await prepararConta(p.email as string, p.nome as string);
+    await enviarEmailAcesso({
+      tenantId,
+      empresa: t.data.nome as string,
+      usuarioId: p.id as string,
+      email: p.email as string,
+      nome: p.nome as string,
+      link: conta.link,
+    });
+    enviados.push(p.email as string);
+  }
+  if (enviados.length === 0) throw new ErroDominio("Nenhum administrador com e-mail cadastrado.");
+  return enviados;
 }
 
 export async function resumoEmpresa(ctx: ContextoUsuario, id: string): Promise<ResumoEmpresa> {
@@ -103,7 +168,7 @@ export async function resumoEmpresa(ctx: ContextoUsuario, id: string): Promise<R
   };
 }
 
-/** Exclusão lógica. `confirmacao` precisa ser o endereço (slug) da empresa. */
+/** Exclusão lógica. `confirmacao` precisa ser o identificador (slug) da empresa. */
 export async function excluirEmpresa(
   ctx: ContextoUsuario,
   id: string,
@@ -119,7 +184,7 @@ export async function excluirEmpresa(
   });
   if (error) {
     if (error.message.includes("Confirmacao")) {
-      throw new ErroDominio("A confirmação não confere com o endereço da empresa.");
+      throw new ErroDominio("A confirmação não confere com o identificador da empresa.");
     }
     falha(error);
   }
