@@ -153,6 +153,9 @@ function urlDoApp(): string {
   return (process.env["APP_URL"] ?? "http://localhost:8080").replace(/\/$/, "");
 }
 
+const CNPJ_EM_USO =
+  "Já existe uma empresa com este CNPJ no BeagleOne. Fale com o administrador dela ou com o nosso suporte.";
+
 export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }> {
   const slug = d.slug.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) {
@@ -171,6 +174,18 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
 
   const origem = origemDaRequisicao();
   const sb = await admin();
+
+  // Um CNPJ, uma empresa (o banco garante; aqui a mensagem vem antes de
+  // criar a conta de login).
+  if (documento.length === 14) {
+    const { count } = await sb
+      .from("tenants")
+      .select("id", { count: "exact", head: true })
+      .eq("cnpj", documento)
+      .is("excluido_em", null);
+    if (count) throw new ErroDominio(CNPJ_EM_USO);
+  }
+
   const { prepararConta } = await import("@/repositories/usuarios.repo");
   const conta = await prepararConta(d.email, d.nome);
 
@@ -190,7 +205,11 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
     );
     if (erroGratis) {
       if (erroGratis.code === "23505")
-        throw new ErroDominio("Esse identificador já está em uso. Escolha outro.");
+        throw new ErroDominio(
+          erroGratis.message.includes("ux_tenants_cnpj")
+            ? CNPJ_EM_USO
+            : "Esse identificador já está em uso. Escolha outro.",
+        );
       // CPF/CNPJ que já tem conta grátis.
       if (erroGratis.code === "22023") throw new ErroDominio(erroGratis.message);
       throw new Error(erroGratis.message);
@@ -224,7 +243,11 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
   });
   if (error) {
     if (error.code === "23505")
-      throw new ErroDominio("Esse identificador já está em uso. Escolha outro.");
+      throw new ErroDominio(
+        error.message.includes("ux_tenants_cnpj")
+          ? CNPJ_EM_USO
+          : "Esse identificador já está em uso. Escolha outro.",
+      );
     if (error.code === "P0001") throw new ErroDominio("Plano inválido.");
     // Cupom inexistente, inativo ou do próprio afiliado.
     if (error.code === "22023") throw new ErroDominio(error.message);

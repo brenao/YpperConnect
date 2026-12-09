@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { cnpjValido } from "@/lib/documento";
 
 /** Server functions do cadastro de empresas (operadores da plataforma). */
 
@@ -22,6 +23,7 @@ export const criarEmpresaFn = createServerFn({ method: "POST" })
       .object({
         nome: z.string().trim().min(2, "Informe o nome da empresa"),
         slug: z.string().trim().toLowerCase(),
+        cnpj: z.string().trim().refine(cnpjValido, "CNPJ inválido"),
         adminNome: z.string().trim().min(2, "Informe o nome do administrador"),
         adminEmail: z.string().trim().toLowerCase().email("E-mail do administrador inválido"),
       })

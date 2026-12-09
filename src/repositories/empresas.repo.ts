@@ -1,5 +1,6 @@
 import { getSupabaseServerClient } from "@/integrations/supabase/server";
 import { ErroDominio } from "./tipos";
+import { cnpjValido, somenteDigitos } from "@/lib/documento";
 import type { ContextoUsuario } from "@/services/current-user.server";
 
 /**
@@ -13,6 +14,7 @@ export interface Empresa {
   id: string;
   nome: string;
   slug: string;
+  cnpj: string | null;
   criadoEm: string;
   usuarios: number;
   chamados: number;
@@ -32,7 +34,7 @@ function exigirOperador(ctx: ContextoUsuario): void {
 }
 
 function falha(erro: { code?: string; message: string }): never {
-  if (erro.code === "23505") throw new ErroDominio(erro.message);
+  if (erro.code === "23505" || erro.code === "22023") throw new ErroDominio(erro.message);
   if (erro.code === "42501") throw new ErroDominio("Somente operadores da plataforma.");
   if (erro.code === "P0002") throw new ErroDominio("Empresa não encontrada.");
   throw new Error(erro.message);
@@ -46,6 +48,7 @@ export async function listarEmpresas(ctx: ContextoUsuario): Promise<Empresa[]> {
     id: e["id"] as string,
     nome: e["nome"] as string,
     slug: e["slug"] as string,
+    cnpj: (e["cnpj"] as string | null) ?? null,
     criadoEm: e["criado_em"] as string,
     usuarios: Number(e["usuarios"]),
     chamados: Number(e["chamados"]),
@@ -67,12 +70,23 @@ export function validarSlug(slug: string): void {
  */
 export async function criarEmpresa(
   ctx: ContextoUsuario,
-  d: { nome: string; slug: string; adminNome: string; adminEmail: string },
+  d: { nome: string; slug: string; cnpj: string; adminNome: string; adminEmail: string },
 ): Promise<{ id: string; link: string | null; emailEnviado: boolean }> {
   exigirOperador(ctx);
   if (d.nome.trim().length < 2) throw new ErroDominio("Informe o nome da empresa");
   const slug = d.slug.trim().toLowerCase();
   validarSlug(slug);
+  const cnpj = somenteDigitos(d.cnpj);
+  if (!cnpjValido(cnpj)) throw new ErroDominio("CNPJ inválido.");
+
+  // Antes de criar a conta de login: CNPJ já usado não deixa conta solta.
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const { count } = await getSupabaseAdmin()
+    .from("tenants")
+    .select("id", { count: "exact", head: true })
+    .eq("cnpj", cnpj)
+    .is("excluido_em", null);
+  if (count) throw new ErroDominio("Já existe uma empresa com este CNPJ.");
 
   const { prepararConta } = await import("./usuarios.repo");
   const conta = await prepararConta(d.adminEmail, d.adminNome);
@@ -81,6 +95,7 @@ export async function criarEmpresa(
     p_nome: d.nome.trim(),
     p_slug: slug,
     p_admin: conta.id,
+    p_cnpj: cnpj,
   });
   if (error) falha(error);
 

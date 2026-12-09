@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { ConfirmarExclusao } from "@/views/confirmar-exclusao";
 import { DialogLink } from "@/views/dialog-link";
 import { sessaoFn } from "@/services/sessao.functions";
+import { cnpjValido, somenteDigitos } from "@/lib/documento";
 import {
   criarEmpresaFn,
   reenviarAcessoEmpresaFn,
@@ -38,6 +39,16 @@ export const Route = createFileRoute("/plataforma/empresas")({
 });
 
 /** "Grupo Rosset" -> "grupo-rosset". Sugestão; a pessoa pode editar. */
+/** 00.000.000/0000-00 enquanto digita. */
+function formatarCnpj(valor: string): string {
+  return somenteDigitos(valor)
+    .slice(0, 14)
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+}
+
 function sugerirSlug(nome: string): string {
   return nome
     .normalize("NFD")
@@ -66,6 +77,7 @@ function DialogNovaEmpresa({
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEditado, setSlugEditado] = useState(false);
+  const [cnpj, setCnpj] = useState("");
   const [adminNome, setAdminNome] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
 
@@ -73,12 +85,13 @@ function DialogNovaEmpresa({
     setNome("");
     setSlug("");
     setSlugEditado(false);
+    setCnpj("");
     setAdminNome("");
     setAdminEmail("");
   }
 
   const criar = useMutation({
-    mutationFn: () => criarEmpresaFn({ data: { nome, slug, adminNome, adminEmail } }),
+    mutationFn: () => criarEmpresaFn({ data: { nome, slug, cnpj, adminNome, adminEmail } }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["empresas"] });
       toast.success("Empresa criada", {
@@ -93,8 +106,14 @@ function DialogNovaEmpresa({
     onError: erro,
   });
 
+  const cnpjOk = cnpjValido(cnpj);
+
   function aoEnviar(e: FormEvent) {
     e.preventDefault();
+    if (!cnpjOk) {
+      toast.error("CNPJ inválido", { description: "Confira os 14 dígitos." });
+      return;
+    }
     criar.mutate();
   }
 
@@ -139,6 +158,26 @@ function DialogNovaEmpresa({
           <p className="-mt-2 text-xs text-muted-foreground">
             Uso interno: não aparece para o cliente e não se repete. Minúsculas, números e hífen.
           </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="empresa-cnpj">CNPJ</Label>
+            <Input
+              id="empresa-cnpj"
+              required
+              inputMode="numeric"
+              placeholder="00.000.000/0000-00"
+              value={cnpj}
+              className="font-mono"
+              aria-invalid={cnpj.length >= 18 && !cnpjOk}
+              onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
+            />
+            {cnpj.length >= 18 && !cnpjOk ? (
+              <p className="text-xs text-destructive">CNPJ inválido. Confira os dígitos.</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Um CNPJ só pode ter uma empresa no BeagleOne.
+              </p>
+            )}
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="admin-nome">Nome do administrador</Label>
@@ -256,6 +295,7 @@ function Empresas() {
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2 font-medium">Empresa</th>
                   <th className="px-4 py-2 font-medium">Identificador</th>
+                  <th className="px-4 py-2 font-medium">CNPJ</th>
                   <th className="px-4 py-2 font-medium">Usuários</th>
                   <th className="px-4 py-2 font-medium">Chamados</th>
                   <th className="px-4 py-2 font-medium">Criada em</th>
@@ -275,6 +315,9 @@ function Empresas() {
                       </span>
                     </td>
                     <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{e.slug}</td>
+                    <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
+                      {e.cnpj ? formatarCnpj(e.cnpj) : "—"}
+                    </td>
                     <td className="px-4 py-2">{e.usuarios}</td>
                     <td className="px-4 py-2">{e.chamados}</td>
                     <td className="px-4 py-2 text-muted-foreground">
