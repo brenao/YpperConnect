@@ -79,9 +79,17 @@ const SELECT_BACKLOG = `
     FROM projetos p
     LEFT JOIN usuarios ug ON ug.id = p.gerente_id
     LEFT JOIN usuarios us ON us.id = p.sponsor_id
-    LEFT JOIN (SELECT projeto_id, AVG(progresso) AS media
-                 FROM projeto_tarefas WHERE ativo = true
-                GROUP BY projeto_id) t
+    -- Ponderado pela duração e só das folhas, igual à lista de projetos
+    -- e ao detalhe. Três consultas com três contas diferentes davam
+    -- três percentuais para o mesmo projeto.
+    LEFT JOIN (SELECT f.projeto_id,
+                      SUM(f.progresso::numeric * (f.fim::date - f.inicio::date + 1))
+                        / NULLIF(SUM(f.fim::date - f.inicio::date + 1), 0) AS media
+                 FROM projeto_tarefas f
+                WHERE f.ativo = true
+                  AND NOT EXISTS (SELECT 1 FROM projeto_tarefas c
+                                   WHERE c.pai_id = f.id AND c.ativo = true)
+                GROUP BY f.projeto_id) t
            ON t.projeto_id = p.id`;
 
 // ------------------------------------------------------- configuração
@@ -252,23 +260,27 @@ export async function promoverDemanda(ctx: ContextoUsuario, id: string): Promise
 /**
  * Devolve um projeto ao backlog.
  *
- * Existe para o caso de priorização revista — o projeto foi aprovado,
- * nunca começou, e volta para a fila. Recusa quem já tem cronograma:
- * mandar de volta uma tarefa com trabalho registrado esconderia o
- * histórico numa lista que ninguém acompanha.
+ * Existe para a priorização revista: o projeto foi aprovado, não se
+ * sustentou, e volta para a fila em vez de ficar parado na carteira
+ * fingindo que ainda acontece.
+ *
+ * O CRONOGRAMA FICA. Antes esta função recusava projeto com tarefas, e
+ * o argumento era que devolver trabalho registrado o esconderia numa
+ * lista que ninguém acompanha. O argumento caiu quando os paralisados
+ * ganharam tela própria: hoje a devolução é justamente a saída que
+ * aquela tela oferece, e paralisado quase sempre tem cronograma — a
+ * guarda recusava exatamente o caso para o qual a ação existe.
+ *
+ * As tarefas continuam gravadas e voltam intactas quando o projeto for
+ * priorizado de novo. Apagá-las para "limpar" destruiria a estimativa e
+ * o progresso que alguém registrou, e é o tipo de perda que só se
+ * descobre meses depois.
+ *
+ * O que some é o acompanhamento: no backlog o projeto não cobra
+ * atualização semanal nem ocupa capacidade, que é o ponto de devolvê-lo.
  */
 export async function devolverAoBacklog(ctx: ContextoUsuario, id: string): Promise<void> {
   await exigirAcessoDemanda(ctx, id);
-
-  const t = await consultarUm<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM projeto_tarefas WHERE projeto_id = :id AND ativo = true`,
-    { id },
-  );
-  if ((t?.total ?? 0) > 0) {
-    throw new ErroDominio(
-      "Este projeto já tem cronograma. Cancele-o ou remova as tarefas antes de devolvê-lo ao backlog.",
-    );
-  }
 
   const n = await executar(
     `UPDATE projetos
@@ -276,11 +288,15 @@ export async function devolverAoBacklog(ctx: ContextoUsuario, id: string): Promi
             ordem_backlog = (SELECT COALESCE(MAX(ordem_backlog), 0) + 1
                                FROM projetos WHERE status = 'backlog'),
             atualizado_em = LOCALTIMESTAMP
-      WHERE id = :id AND status IN ('planejamento','paralisado')`,
+      WHERE id = :id AND status IN ('planejamento','execucao','paralisado')`,
     { id },
   );
   if (n === 0) {
-    throw new ErroDominio("Só projetos em planejamento ou paralisados voltam ao backlog");
+    // Encerrado não volta: concluído e cancelado são decisões tomadas, e
+    // devolvê-las à fila apagaria o registro de que aconteceram.
+    throw new ErroDominio(
+      "Projetos encerrados não voltam ao backlog. Para rever a decisão, cadastre um projeto novo.",
+    );
   }
 }
 

@@ -286,7 +286,15 @@ export const chamadosPorEquipe = (p: PeriodoFiltro = {}) => agrupar("equipe", p)
 // ---------------------------------------------------------------------
 
 export interface MetricasProjetos {
-  /** Projetos decididos: não inclui o backlog. */
+  /**
+   * Em andamento: planejamento e execução.
+   *
+   * Era "tudo que não é backlog", e isso somava paralisados,
+   * concluídos e cancelados — a diretoria lia 27 enquanto o menu
+   * mostrava 21, e os dois estavam certos para perguntas diferentes.
+   * Aqui vale a mesma régua das outras telas: a carteira que consome
+   * gente hoje.
+   */
   total: number;
   emExecucao: number;
   planejamento: number;
@@ -312,7 +320,7 @@ export interface MetricasProjetos {
  */
 export async function metricasProjetos(): Promise<MetricasProjetos> {
   const r = await consultarUm<MetricasProjetos>(
-    `SELECT COUNT(CASE WHEN ${DECIDIDO} THEN 1 END) AS total,
+    `SELECT COUNT(CASE WHEN status IN ('planejamento','execucao') THEN 1 END) AS total,
             COUNT(CASE WHEN status = 'execucao' THEN 1 END) AS em_execucao,
             COUNT(CASE WHEN status = 'planejamento' THEN 1 END) AS planejamento,
             COUNT(CASE WHEN status = 'paralisado' THEN 1 END) AS paralisados,
@@ -410,10 +418,15 @@ export async function carteiraProjetos(mesesAtras = 3, mesesFrente = 6): Promise
 export interface CargaGerente {
   gerenteId: string | null;
   gerenteNome: string;
-  total: number;
-  emExecucao: number;
+  /** Aguardando decisão: ainda não pesa na agenda, mas é compromisso futuro. */
+  backlog: number;
+  /** Planejamento e execução: o que a pessoa está tocando agora. */
+  emAndamento: number;
+  /** Começou e parou. Cada um é uma decisão pendente. */
+  paralisados: number;
+  /** Dos que andam: com data de término já vencida. */
   atrasados: number;
-  /** Sem atualização há mais de 7 dias. */
+  /** Dos que andam: sem atualização há mais de 7 dias. */
   semAcompanhamento: number;
 }
 
@@ -431,8 +444,9 @@ export async function projetosPorGerente(): Promise<CargaGerente[]> {
   return consultar<CargaGerente>(
     `SELECT p.gerente_id,
             COALESCE(u.nome, 'Sem gerente') AS gerente_nome,
-            COUNT(*) AS total,
-            COUNT(CASE WHEN p.status = 'execucao' THEN 1 END) AS em_execucao,
+            COUNT(CASE WHEN p.status = 'backlog' THEN 1 END) AS backlog,
+            COUNT(CASE WHEN p.status IN ('planejamento','execucao') THEN 1 END) AS em_andamento,
+            COUNT(CASE WHEN p.status = 'paralisado' THEN 1 END) AS paralisados,
             COUNT(CASE WHEN p.status IN ('planejamento', 'execucao')
                         AND p.fim < CURRENT_DATE THEN 1 END) AS atrasados,
             COUNT(CASE WHEN p.status IN ('planejamento', 'execucao')
@@ -443,9 +457,14 @@ export async function projetosPorGerente(): Promise<CargaGerente[]> {
        LEFT JOIN (SELECT projeto_id, MAX(data_ref) AS ultima
                     FROM projeto_atualizacoes GROUP BY projeto_id) a
               ON a.projeto_id = p.id
-      WHERE p.status NOT IN ('cancelado', 'backlog')
+      -- O backlog entra agora: ele é coluna própria, e um gerente com
+      -- oito demandas na fila carrega um compromisso que a tabela
+      -- escondia. Encerrados continuam fora — não pesam na agenda de
+      -- ninguém.
+      WHERE p.status NOT IN ('cancelado', 'concluido')
       GROUP BY p.gerente_id, u.nome
-      ORDER BY COUNT(*) DESC`,
+      ORDER BY COUNT(CASE WHEN p.status IN ('planejamento','execucao') THEN 1 END) DESC,
+               COUNT(*) DESC`,
   );
 }
 
@@ -514,12 +533,43 @@ export async function portfolio(f: FiltroPortfolio = {}): Promise<ProjetoPortfol
                  THEN 1 ELSE 0 END AS atrasado
        FROM projetos p
        LEFT JOIN usuarios u ON u.id = p.gerente_id
-       LEFT JOIN (SELECT projeto_id, AVG(progresso) AS media
-                    FROM projeto_tarefas WHERE ativo = true
-                   GROUP BY projeto_id) t
+       -- Ponderado pela duração e só das folhas, igual à lista de
+       -- projetos, ao backlog e ao detalhe. A média simples tratava uma
+       -- tarefa de 20 dias como uma de 2 e ainda somava as mães, que
+       -- são o rollup das filhas: o mesmo projeto aparecia com 67% aqui
+       -- e 83% no cronograma.
+       LEFT JOIN (SELECT f.projeto_id,
+                         SUM(f.progresso::numeric * (f.fim::date - f.inicio::date + 1))
+                           / NULLIF(SUM(f.fim::date - f.inicio::date + 1), 0) AS media
+                    FROM projeto_tarefas f
+                   WHERE f.ativo = true
+                     AND NOT EXISTS (SELECT 1 FROM projeto_tarefas c
+                                      WHERE c.pai_id = f.id AND c.ativo = true)
+                   GROUP BY f.projeto_id) t
               ON t.projeto_id = p.id
-       LEFT JOIN (SELECT projeto_id, MAX(data_ref) AS ultima
-                    FROM projeto_atualizacoes GROUP BY projeto_id) a
+       -- Quando este projeto recebeu atenção pela última vez.
+       --
+       -- Cinco fontes com peso igual: o acompanhamento escrito, uma
+       -- tarefa mexida, um risco ou ponto de atenção registrado, e uma
+       -- baseline tirada. Atualizar projeto é binário: ou alguém entrou
+       -- nele, ou não.
+       --
+       -- Era só o acompanhamento escrito, e isso marcava como
+       -- abandonado o projeto de quem lançava progresso todo dia. O
+       -- alerta dizia "ninguém escreveu", e quem lia entendia "ninguém
+       -- entrou aqui".
+       LEFT JOIN (
+         SELECT projeto_id, MAX(quando) AS ultima FROM (
+           SELECT projeto_id, data_ref::timestamp AS quando FROM projeto_atualizacoes
+           UNION ALL
+           SELECT projeto_id, atualizado_em FROM projeto_tarefas WHERE ativo = true
+           UNION ALL
+           SELECT projeto_id, criado_em FROM projeto_riscos
+           UNION ALL
+           SELECT projeto_id, criado_em FROM projeto_atencoes
+           UNION ALL
+           SELECT projeto_id, criado_em FROM projeto_baselines
+         ) f GROUP BY projeto_id) a
               ON a.projeto_id = p.id
        ${where}
       ORDER BY CASE p.status

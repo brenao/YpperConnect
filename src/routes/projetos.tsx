@@ -48,8 +48,13 @@ import {
   excluirProjetoFn,
   impedimentosDeExclusaoFn,
 } from "@/services/projetos.functions";
-import { usuarioAtualFn } from "@/services/cadastros.functions";
+import { minhasPermissoesFn, usuarioAtualFn } from "@/services/cadastros.functions";
 import { listarMinhasSolicitacoesFn } from "@/services/acesso-projeto.functions";
+import {
+  SEMAFORO_PRAZO_LABEL,
+  TOLERANCIA_ATRASO,
+  type Semaforo,
+} from "@/services/projeto-metricas";
 import { cn } from "@/lib/utils";
 
 /**
@@ -86,6 +91,18 @@ const FILTROS_VAZIOS: FiltrosProjetos = {
   kpi: null,
   encerrados: false,
 };
+
+/**
+ * Situações que esta tela lista.
+ *
+ * Planejamento e execução são o assunto dela; concluído e cancelado
+ * aparecem atrás do "mostrar encerrados" e por isso continuam no
+ * seletor — filtrar por um deles é justamente o pedido explícito que o
+ * `filtrados` reconhece.
+ *
+ * Backlog e paralisado ficam de fora: cada um tem tela própria.
+ */
+const STATUS_DESTA_TELA: ProjectStatus[] = ["planejamento", "execucao", "concluido", "cancelado"];
 
 /**
  * Lê a URL sem confiar nela.
@@ -137,13 +154,13 @@ export const Route = createFileRoute("/projetos")({
   validateSearch: (busca: Record<string, unknown>) => escreverFiltros(lerFiltros(busca)),
   head: () => ({
     meta: [
-      { title: "Projetos e cronograma · BeagleOne" },
+      { title: "Projetos em andamento · BeagleOne" },
       {
         name: "description",
         content:
-          "Portfólio de projetos de TI com semáforo de saúde, gerente responsável, atualização semanal e progresso do cronograma.",
+          "Projetos em planejamento ou execução, com semáforo de saúde, gerente responsável, atualização semanal e progresso do cronograma.",
       },
-      { property: "og:title", content: "Projetos e cronograma · BeagleOne" },
+      { property: "og:title", content: "Projetos em andamento · BeagleOne" },
       {
         property: "og:description",
         content: "Portfólio de projetos de TI com semáforo de saúde e progresso do cronograma.",
@@ -155,19 +172,22 @@ export const Route = createFileRoute("/projetos")({
   component: Projetos,
 });
 
-type Saude = "no_prazo" | "atencao" | "atrasado" | "encerrado";
+/**
+ * O semáforo da lista é o mesmo do detalhe, mais o estado "encerrado"
+ * que só existe aqui — no detalhe a situação já aparece em campo
+ * próprio.
+ */
+type Saude = Semaforo | "encerrado";
 
 const saudeLabel: Record<Saude, string> = {
-  no_prazo: "No prazo",
-  atencao: "Atenção",
-  atrasado: "Atrasado",
+  ...SEMAFORO_PRAZO_LABEL,
   encerrado: "Encerrado",
 };
 
 const saudeDot: Record<Saude, string> = {
-  no_prazo: "bg-success",
-  atencao: "bg-warning",
-  atrasado: "bg-destructive",
+  verde: "bg-success",
+  amarelo: "bg-warning",
+  vermelho: "bg-destructive",
   encerrado: "bg-muted-foreground",
 };
 
@@ -181,6 +201,18 @@ const DIA_MS = 86_400_000;
  * mesmo sem ter estourado a data — que é o sinal que interessa à
  * diretoria antes de virar problema.
  */
+/**
+ * Semáforo por progresso esperado × real, na mesma régua do detalhe.
+ *
+ * A diferença que resta é de onde vem o esperado: aqui das datas
+ * atuais, no detalhe da baseline. Um projeto muito replanejado pode
+ * divergir por isso — medir contra o cronograma reescrito é medir
+ * contra si mesmo. O limiar, porém, é um só.
+ *
+ * Data vencida sem encerrar continua vermelho direto: não é risco, é
+ * fato. Um projeto com 95% feito e prazo estourado ainda precisa de
+ * decisão, e chamá-lo de "no prazo" esconderia isso.
+ */
 function calcularSaude(p: ProjetoComProgresso): Saude {
   if (p.status === "concluido" || p.status === "cancelado") return "encerrado";
 
@@ -188,16 +220,16 @@ function calcularSaude(p: ProjetoComProgresso): Saude {
   const fim = new Date(p.fim).getTime();
   const agora = Date.now();
 
-  if (agora > fim) return "atrasado";
+  if (agora > fim) return "vermelho";
 
   const duracao = Math.max(1, fim - inicio);
   const decorrido = Math.max(0, agora - inicio);
   const esperado = (decorrido / duracao) * 100;
-  const desvio = esperado - p.progresso;
+  const atraso = esperado - p.progresso;
 
-  if (desvio > 25) return "atrasado";
-  if (desvio > 10) return "atencao";
-  return "no_prazo";
+  if (atraso <= 0) return "verde";
+  if (atraso <= TOLERANCIA_ATRASO) return "amarelo";
+  return "vermelho";
 }
 
 function fmtData(v: Date | string): string {
@@ -212,9 +244,16 @@ function diasRestantes(fim: Date | string): number {
   return Math.ceil((new Date(fim).getTime() - Date.now()) / DIA_MS);
 }
 
-/** Vivo: ainda pede algo de alguém. Encerrado não entra em indicador de alerta. */
+/**
+ * Em andamento: planejamento e execução.
+ *
+ * Paralisado saiu daqui quando ganhou tela própria. Ele continua sendo
+ * um projeto priorizado, mas aparecia no meio de quem está andando e
+ * somava ao total de "o que está acontecendo" sem estar acontecendo —
+ * e o gerente passava por ele toda semana sem decidir nada.
+ */
 function estaVivo(p: ProjetoComProgresso): boolean {
-  return p.status === "planejamento" || p.status === "execucao" || p.status === "paralisado";
+  return p.status === "planejamento" || p.status === "execucao";
 }
 
 /**
@@ -279,6 +318,19 @@ function Projetos() {
     queryKey: ["usuario-atual"],
     queryFn: () => usuarioAtualFn(),
   });
+
+  /**
+   * As permissões do perfil, para a tela não oferecer o que o servidor
+   * recusa.
+   *
+   * Mesma consulta que o menu lateral usa, então vem do cache na
+   * esmagadora maioria das vezes.
+   */
+  const permissoes = useQuery({
+    queryKey: ["minhas-permissoes"],
+    queryFn: () => minhasPermissoesFn(),
+  });
+
   const q = useQuery({
     queryKey: ["projetos"],
     queryFn: () => listarProjetosFn(),
@@ -310,10 +362,25 @@ function Projetos() {
     [minhas.data],
   );
 
-  // Cadastrar projeto é aberto a toda a empresa: quem cria vira gerente
-  // e passa a poder montar o cronograma dele.
   const autenticado = usuario.data !== undefined;
   const projetos: ProjetoComProgresso[] = useMemo(() => q.data ?? [], [q.data]);
+
+  /**
+   * Quem pode cadastrar projeto.
+   *
+   * Criar já foi aberto a toda a empresa, pela ideia de que quem tem uma
+   * demanda deve conseguir registrá-la. O efeito foi outro: projeto
+   * criado por quem não acompanha nasce sem gerente de verdade e sem
+   * priorização, e some no meio da lista. Agora é de quem responde por
+   * carteira, e quem tem a demanda pede a essa pessoa.
+   *
+   * A regra espelha a do `criarProjeto` no servidor. Se divergirem, a
+   * tela oferece um botão que o banco recusa — e erro depois do clique
+   * é pior do que botão ausente.
+   */
+  const podeCriar =
+    (usuario.data?.admin ?? false) ||
+    (permissoes.data?.funcionalidades ?? []).includes("projeto.criar");
 
   /**
    * As opções de cada filtro saem da própria carteira.
@@ -356,8 +423,13 @@ function Projetos() {
       // explícito manda mais do que o padrão de esconder.
       const escondido = encerrado && !filtros.encerrados && filtros.status === "todos";
 
+      // Paralisado tem tela própria. Some daqui a menos que a pessoa o
+      // peça pelo filtro de situação — aí ela sabe o que procurou.
+      const noutraTela = p.status === "paralisado" && filtros.status !== "paralisado";
+
       return (
         !escondido &&
+        !noutraTela &&
         (filtros.gp === "todos" || p.gerenteNome === filtros.gp) &&
         (filtros.departamento === "todos" || p.gerenteDepartamento === filtros.departamento) &&
         (filtros.area === "todos" || p.areaDemandante === filtros.area) &&
@@ -368,7 +440,43 @@ function Projetos() {
     });
   }, [projetos, filtros]);
 
-  const atrasados = projetos.filter((p) => calcularSaude(p) === "atrasado").length;
+  /**
+   * Os números dos cards, contados sobre a lista filtrada.
+   *
+   * Usa o mesmo `passaNoKpi` que o clique no card aplica — se as duas
+   * contas divergissem, clicar num card de 5 traria 7 linhas.
+   *
+   * A base é `filtrados` sem o recorte do próprio indicador: com ele,
+   * clicar em "atrasados" zeraria todos os outros cards, e a faixa
+   * deixaria de dizer como está a carteira recortada.
+   */
+  const valoresKpi = useMemo(() => {
+    const t = filtros.busca.trim().toLowerCase();
+    const base = projetos.filter((p) => {
+      const encerrado = p.status === "cancelado" || p.status === "concluido";
+      const escondido = encerrado && !filtros.encerrados && filtros.status === "todos";
+      const noutraTela = p.status === "paralisado" && filtros.status !== "paralisado";
+
+      return (
+        !escondido &&
+        !noutraTela &&
+        (filtros.gp === "todos" || p.gerenteNome === filtros.gp) &&
+        (filtros.departamento === "todos" || p.gerenteDepartamento === filtros.departamento) &&
+        (filtros.area === "todos" || p.areaDemandante === filtros.area) &&
+        (filtros.status === "todos" || p.status === filtros.status) &&
+        (!t || `${p.nome} ${p.objetivo ?? ""}`.toLowerCase().includes(t))
+      );
+    });
+
+    return {
+      priorizados: base.filter((p) => passaNoKpi(p, "priorizados")).length,
+      prazoEstourado: base.filter((p) => passaNoKpi(p, "prazoEstourado")).length,
+      semAcompanhamento: base.filter((p) => passaNoKpi(p, "semAcompanhamento")).length,
+      semCronograma: base.filter((p) => passaNoKpi(p, "semCronograma")).length,
+    };
+  }, [projetos, filtros]);
+
+  const atrasados = projetos.filter((p) => calcularSaude(p) === "vermelho").length;
 
   const temFiltro =
     filtros.gp !== "todos" ||
@@ -380,8 +488,8 @@ function Projetos() {
 
   return (
     <AppShell
-      title="Projetos"
-      subtitle="Portfólio de iniciativas de TI com semáforo de prazo, atualização semanal e riscos"
+      title="Projetos em andamento"
+      subtitle="O que está em planejamento ou execução, com semáforo de prazo e acompanhamento semanal."
     >
       <div className="space-y-4">
         {q.error ? (
@@ -409,7 +517,10 @@ function Projetos() {
                 className="pl-8"
               />
             </div>
-            {autenticado ? <ProjectDialog /> : null}
+            {/* Só para quem responde por carteira, e o projeto nasce no
+                backlog — o diálogo já abre assim. Oferecer a todos e
+                recusar depois do clique é pior do que não oferecer. */}
+            {podeCriar ? <ProjectDialog /> : null}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -473,7 +584,12 @@ function Projetos() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="todos">Todos os status</SelectItem>
-                {(Object.keys(PROJECT_STATUS_LABEL) as ProjectStatus[]).map((s) => (
+                {/* Só as situações que esta tela mostra.
+                    Backlog e paralisado têm telas próprias, e oferecê-los
+                    aqui seria prometer um filtro que devolve lista vazia —
+                    a pessoa concluiria que não há nenhum, quando na
+                    verdade estão em outro lugar. */}
+                {STATUS_DESTA_TELA.map((s) => (
                   <SelectItem key={s} value={s}>
                     {PROJECT_STATUS_LABEL[s]}
                   </SelectItem>
@@ -499,11 +615,12 @@ function Projetos() {
           ) : null}
         </div>
 
-        {/* Os números do topo vêm do servidor e valem para a carteira
-            inteira que a pessoa enxerga — não para o resultado da busca.
-            Clicar filtra a lista abaixo; clicar de novo desliga. */}
+        {/* Os números acompanham os filtros da tela: eles também filtram
+            quando clicados, e um número que filtra mas não é filtrado
+            confunde. Clicar de novo desliga. */}
         <KpisPortfolio
           cards={["priorizados", "prazoEstourado", "semAcompanhamento", "semCronograma"]}
+          valores={valoresKpi}
           ativo={filtros.kpi}
           onAlternar={(c) =>
             // Um filtro de situação de cada vez, nos dois sentidos.
@@ -546,11 +663,11 @@ function Projetos() {
           <div className="panel p-8 text-center">
             <ListChecks className="mx-auto size-8 text-muted-foreground" />
             <p className="mt-3 text-sm font-medium">
-              {projetos.length === 0 ? "Nenhum projeto cadastrado" : "Nenhum projeto encontrado"}
+              {projetos.length === 0 ? "Nenhum projeto em andamento" : "Nenhum projeto encontrado"}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
               {projetos.length === 0
-                ? "Cadastre o primeiro projeto para acompanhar cronograma, riscos e capacidade da equipe."
+                ? "Projetos entram aqui quando saem do backlog. Priorize um para começar o cronograma."
                 : "Tente outros filtros."}
             </p>
             {projetos.length > 0 && temFiltro ? (
@@ -773,9 +890,9 @@ function CardProjeto({
               <span className={cn("size-2 rounded-full", saudeDot[saude])} />
               <span
                 className={cn(
-                  saude === "atrasado"
+                  saude === "vermelho"
                     ? "text-destructive"
-                    : saude === "atencao"
+                    : saude === "amarelo"
                       ? "text-warning"
                       : "text-muted-foreground",
                 )}

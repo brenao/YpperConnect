@@ -60,12 +60,19 @@ export interface Feriado {
 // ------------------------------------------------------------------ apoio
 
 /**
- * Quem administra o calendário, como no legado: feriado e localidade
- * mudam as datas de todo cronograma da empresa — é configuração de
- * instalação, fica com o administrador.
+ * Quem administra o calendário.
+ *
+ * Feriado e localidade mudam as datas de todo cronograma da empresa —
+ * é configuração de instalação, não de projeto. Além do administrador,
+ * quem tem a chave "calendario.editar" no perfil (em geral quem
+ * administra recursos): é quem sabe que o feriado da cidade existe.
  */
+const FEATURE_CALENDARIO_EDITAR = "calendario.editar";
+
 function exigirGestor(ctx: ContextoUsuario, acao: string): void {
-  if (!ctx.admin) throw new ErroDominio(`Somente administradores podem ${acao}`);
+  if (ctx.admin) return;
+  if (ctx.funcionalidades.includes(FEATURE_CALENDARIO_EDITAR)) return;
+  throw new ErroDominio(`Seu perfil não permite ${acao}`);
 }
 
 async function ctxAtual(): Promise<ContextoUsuario> {

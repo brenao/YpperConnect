@@ -331,16 +331,36 @@ export const APP_MODULES: AppModule[] = [
     descricao: "Abertura assistida e sugestões por IA.",
     grupo: "Operação",
   },
+  /**
+   * As três listas de projeto, na ordem do ciclo de vida.
+   *
+   * Cada uma tem um assunto só, e um projeto está em exatamente uma
+   * delas: o que aguarda decisão, o que está andando, o que parou.
+   * Antes as três conviviam na mesma tela com abas e filtros, e a
+   * pergunta "quantos projetos temos?" tinha três respostas certas.
+   */
   {
     key: "/backlog",
     label: "Backlog de projetos",
-    descricao: "Projetos aguardando priorização, com pontuação e matriz de decisão.",
+    descricao: "Demandas registradas, aguardando priorização.",
     grupo: "Projetos",
   },
   {
     key: "/projetos",
-    label: "Projetos e cronograma",
-    descricao: "Cadastro de projetos, tarefas e Gantt.",
+    label: "Projetos em andamento",
+    descricao: "Cronograma, tarefas e Gantt do que está em planejamento ou execução.",
+    grupo: "Projetos",
+  },
+  {
+    key: "/paralisados",
+    label: "Projetos paralisados",
+    descricao: "O que começou e parou, com o tempo parado e a decisão pendente.",
+    grupo: "Projetos",
+  },
+  {
+    key: "/matriz",
+    label: "Matriz de priorização",
+    descricao: "Valor contra esforço, cruzando as três listas num plano só.",
     grupo: "Projetos",
   },
   {
@@ -450,6 +470,20 @@ export const APP_FEATURES: AppFeature[] = [
     grupo: "Projetos",
   },
   /**
+   * Virou permissão quando ficou claro que a regra não serve a todo
+   * mundo. Antes bastava ter departamento preenchido, e qualquer pessoa
+   * cadastrada passava a ver a área inteira — para o analista, ver o
+   * que participa é o teto, não o piso.
+   */
+  {
+    key: "projetos.area",
+    label: "Ver projetos da área",
+    descricao:
+      "Enxerga os projetos tocados por gente do mesmo departamento, além dos que participa. " +
+      "Depende do departamento cadastrado no usuário.",
+    grupo: "Projetos",
+  },
+  /**
    * Esta não protege dado nenhum: o instrutor lê o que a pessoa já está
    * vendo na tela. É preferência de uso — há quem queira a leitura
    * automática do cronograma e há quem considere ruído numa tela já
@@ -465,6 +499,20 @@ export const APP_FEATURES: AppFeature[] = [
       "Exibe o painel de leitura automática do cronograma no detalhe do projeto. " +
       "Desmarcado, o painel some para quem usa este perfil.",
     grupo: "Projetos",
+  },
+  {
+    key: "recurso.ausencia_propria",
+    label: "Registrar a própria ausência",
+    descricao:
+      "Lança férias, folga e afastamento do próprio recurso. Não dá acesso ao cadastro " +
+      "nem à ausência de outras pessoas.",
+    grupo: "Recursos",
+  },
+  {
+    key: "calendario.editar",
+    label: "Cadastrar feriados e localidades",
+    descricao: "Administra o calendário da instalação. Muda as datas de todo projeto da empresa.",
+    grupo: "Recursos",
   },
   {
     key: "recurso.editar",

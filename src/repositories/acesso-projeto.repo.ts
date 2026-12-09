@@ -95,7 +95,7 @@ const SELECT_SOLICITACAO = `
          s.solicitante_id,
          us.nome         AS solicitante_nome,
          us.email        AS solicitante_email,
-         us.departamento AS solicitante_departamento,
+         ms.departamento AS solicitante_departamento,
          s.justificativa,
          s.situacao,
          s.decidido_por_id,
@@ -106,6 +106,8 @@ const SELECT_SOLICITACAO = `
     FROM projeto_solicitacoes_acesso s
     JOIN projetos p  ON p.id  = s.projeto_id
     JOIN usuarios us ON us.id = s.solicitante_id
+    -- Departamento é da pessoa na empresa (tenant_membros), não do login.
+    LEFT JOIN tenant_membros ms ON ms.tenant_id = s.tenant_id AND ms.usuario_id = s.solicitante_id
     LEFT JOIN usuarios ud ON ud.id = s.decidido_por_id`;
 
 // --------------------------------------------------------------- consultas
@@ -436,11 +438,12 @@ export async function dadosParaAviso(solicitacaoId: string): Promise<DadosAviso 
             s.solicitante_id,
             us.nome             AS solicitante_nome,
             us.email            AS solicitante_email,
-            us.departamento     AS solicitante_departamento,
+            ms.departamento     AS solicitante_departamento,
             ud.nome             AS decidido_por_nome
        FROM projeto_solicitacoes_acesso s
        JOIN projetos p  ON p.id  = s.projeto_id
        JOIN usuarios us ON us.id = s.solicitante_id
+       LEFT JOIN tenant_membros ms ON ms.tenant_id = s.tenant_id AND ms.usuario_id = s.solicitante_id
        LEFT JOIN usuarios ug  ON ug.id  = p.gerente_id
        LEFT JOIN usuarios usp ON usp.id = p.sponsor_id
        LEFT JOIN usuarios ud  ON ud.id  = s.decidido_por_id

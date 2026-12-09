@@ -22,7 +22,40 @@ import { getSupabaseServerClient } from "@/integrations/supabase/server";
 export const FEATURE_PROJETOS_DIRETORIA = "projetos.visao_diretoria";
 /** Enxerga os projetos da própria equipe, em leitura. */
 export const FEATURE_PROJETOS_PORTFOLIO = "projetos.portfolio";
-/** Vê o instrutor de cronograma no detalhe do projeto. */
+
+/**
+ * Enxerga os projetos da própria ÁREA, em leitura.
+ *
+ * A área é o departamento da pessoa na empresa, e o recorte é o departamento de
+ * quem gerencia cada projeto. Soma-se à participação: quem executa
+ * tarefa num projeto de outra área continua enxergando o projeto em que
+ * trabalha.
+ *
+ * Virou permissão depois de ter sido automática. Enquanto bastava ter
+ * departamento preenchido, qualquer pessoa cadastrada passava a ver a
+ * área inteira — e para o analista isso é o oposto do pretendido: ele
+ * trabalha nas tarefas dele, e o portfólio da área não é assunto seu.
+ * Ver o que participa é o teto dele, não o piso.
+ *
+ * Não confundir com a de portfólio: aquela recorta por EQUIPE, que é
+ * estrutura de time; esta por DEPARTAMENTO, que é estrutura da empresa.
+ * Numa TI que atende a empresa inteira, as duas raramente coincidem.
+ */
+export const FEATURE_PROJETOS_AREA = "projetos.area";
+
+/**
+ * Vê o instrutor de cronograma no detalhe do projeto.
+ *
+ * Diferente das duas de cima, esta não protege dado nenhum: o painel lê
+ * o que a pessoa já está vendo na tela. É preferência de uso — há quem
+ * queira a leitura automática do cronograma e há quem considere ruído
+ * numa tela já densa —, e por isso é ligada por perfil em vez de por
+ * usuário ou por um seletor escondido.
+ *
+ * Fora do perfil, o painel não aparece. A migration marca a chave nos
+ * perfis de sistema para que a mudança não apague um recurso que hoje
+ * está em uso.
+ */
 export const FEATURE_PROJETOS_COACH = "projetos.coach";
 
 export const COOKIE_TENANT = "bo_tenant";
@@ -51,6 +84,18 @@ export interface ContextoUsuario {
   admin: boolean;
   perfilId: string | null;
   equipeId: string | null;
+  /**
+   * Departamento da pessoa nesta empresa (tenant_membros.departamento_id).
+   *
+   * Entra no contexto porque a visibilidade de portfólio pode somar o
+   * departamento à participação — mas só para quem tem a permissão
+   * `projetos.area`. Sozinho, o campo não amplia nada.
+   *
+   * Nulo quando o cadastro está incompleto, e aí a pessoa fica na visão
+   * de participação mesmo tendo a permissão: não há área de onde
+   * ampliar.
+   */
+  departamentoId: string | null;
   /** Chaves de `perfil_features` do perfil do usuário. */
   funcionalidades: string[];
   /** Chaves de `perfil_modulos` do perfil do usuário. */
@@ -60,7 +105,20 @@ export interface ContextoUsuario {
   /** Atalhos dos papéis de projeto, para não espalhar string mágica. */
   visaoDiretoriaProjetos: boolean;
   gestorPortfolio: boolean;
-  /** Instrutor de cronograma. O administrador vê sempre. */
+  /**
+   * Enxerga o portfólio da própria área, além do que participa.
+   *
+   * Depende também do departamento estar preenchido: a permissão diz
+   * que a pessoa PODE ver a área, e o cadastro diz QUAL área é.
+   */
+  verAreaProjetos: boolean;
+  /**
+   * Instrutor de cronograma ligado.
+   *
+   * O administrador vê sempre: ele é quem configura a chave, e um
+   * recurso que ele não consegue enxergar é um recurso que ele não
+   * consegue avaliar antes de liberar para os outros.
+   */
   coachProjetos: boolean;
 
   // ------------------------------------------------------------------
@@ -156,6 +214,7 @@ async function lerSessao(): Promise<Sessao> {
     admin?: boolean;
     perfil_id?: string | null;
     equipe_id?: string | null;
+    departamento_id?: string | null;
     modulos?: string[];
     funcionalidades?: string[];
   };
@@ -172,11 +231,15 @@ async function lerSessao(): Promise<Sessao> {
       admin,
       perfilId: acesso.perfil_id ?? null,
       equipeId: acesso.equipe_id ?? null,
+      departamentoId: acesso.departamento_id ?? null,
       funcionalidades,
       modulos: acesso.modulos ?? [],
       plano: paraSituacaoPlano(planoRes.data as Record<string, unknown> | null),
       visaoDiretoriaProjetos: funcionalidades.includes(FEATURE_PROJETOS_DIRETORIA),
       gestorPortfolio: funcionalidades.includes(FEATURE_PROJETOS_PORTFOLIO),
+      // Admin entra sempre: ele é quem cadastra os perfis, e precisaria
+      // dar a si mesmo uma permissão para enxergar o que está liberando.
+      verAreaProjetos: admin || funcionalidades.includes(FEATURE_PROJETOS_AREA),
       coachProjetos: admin || funcionalidades.includes(FEATURE_PROJETOS_COACH),
       tenantId: tenant.id,
       tenantSlug: tenant.slug,

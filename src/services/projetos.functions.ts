@@ -417,6 +417,49 @@ export const inserirAbaixoFn = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Importa um cronograma em CSV.
+ *
+ * Recebe o arquivo como texto e o lê AQUI, de novo. A tela já leu para
+ * mostrar a pré-visualização, mas aquilo é conveniência: aceitar as
+ * linhas já estruturadas deixaria gravar um cronograma que nunca passou
+ * por validação nenhuma.
+ *
+ * Erro de formato volta como mensagem única com as primeiras linhas
+ * problemáticas. O detalhe completo já está na tela — aqui a mensagem
+ * cobre o caso de alguém chamar a função direto.
+ */
+export const importarCronogramaFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        projetoId: z.string(),
+        /** Teto de 2 MB: cronograma maior que isso não é cronograma. */
+        csv: z.string().max(2_000_000),
+        substituir: z.boolean(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { lerCsvCronograma } = await import("@/services/importar-cronograma");
+    const leitura = lerCsvCronograma(data.csv);
+
+    if (leitura.erros.length > 0) {
+      const partes = leitura.erros
+        .slice(0, 5)
+        .map((e) => (e.linha !== null ? `Linha ${e.linha}: ${e.mensagem}` : e.mensagem));
+      const resto = leitura.erros.length > 5 ? ` (e mais ${leitura.erros.length - 5})` : "";
+      throw new Error(`${partes.join(" ")}${resto}`);
+    }
+
+    const { importarCronograma } = await import("@/repositories/projetos.repo");
+    return importarCronograma(await ctx(), {
+      projetoId: data.projetoId,
+      linhas: leitura.linhas,
+      substituir: data.substituir,
+    });
+  });
+
 // ---------------------------------------------------------------- baseline
 
 export const salvarBaselineFn = createServerFn({ method: "POST" })

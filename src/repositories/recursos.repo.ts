@@ -67,6 +67,20 @@ export interface Recurso {
  */
 const FEATURE_RECURSO_EDITAR = "recurso.editar";
 
+/**
+ * Lança a PRÓPRIA ausência, e só ela.
+ *
+ * Existe porque avisar que se vai tirar férias não é administrar
+ * capacidade de ninguém: estava sob `recurso.editar`, a mesma chave que
+ * cria recurso e edita o cadastro dos outros, e isso obrigava a
+ * escolher entre o analista não conseguir marcar as próprias férias ou
+ * poder mexer no cadastro da equipe inteira.
+ *
+ * Quem gerencia continua lançando a de qualquer um, por
+ * `recurso.editar`.
+ */
+const FEATURE_AUSENCIA_PROPRIA = "recurso.ausencia_propria";
+
 function exigirGestaoRecursos(ctx: ContextoUsuario, acao: string): void {
   if (ctx.admin) return;
   if (ctx.funcionalidades.includes(FEATURE_RECURSO_EDITAR)) return;
@@ -465,6 +479,53 @@ export interface DadosAusencia {
   observacao?: string | null | undefined;
 }
 
+/**
+ * Permite a ação sobre a ausência de UM recurso.
+ *
+ * Quem administra recursos passa direto. Quem só tem a chave da
+ * ausência própria precisa que o recurso seja o dela — o vínculo é
+ * `recursos.usuario_id`, o mesmo que faz a pessoa enxergar os projetos
+ * em que trabalha. O RLS confere de novo no banco.
+ */
+async function exigirAusencia(
+  ctx: ContextoUsuario,
+  recursoId: string,
+  acao: string,
+): Promise<void> {
+  if (ctx.admin) return;
+  if (ctx.funcionalidades.includes(FEATURE_RECURSO_EDITAR)) return;
+
+  if (ctx.funcionalidades.includes(FEATURE_AUSENCIA_PROPRIA)) {
+    const { data, error } = await getSupabaseServerClient()
+      .from("recursos")
+      .select("usuario_id")
+      .eq("tenant_id", ctx.tenantId)
+      .eq("id", recursoId)
+      .maybeSingle();
+    if (error) falha(error);
+    if (data?.usuario_id === ctx.id) return;
+    throw new ErroDominio(
+      `Seu perfil permite ${acao} apenas para você. Peça ao gerente para registrar a de outra pessoa.`,
+    );
+  }
+
+  throw new ErroDominio(`Seu perfil não permite ${acao}`);
+}
+
+/** De quem é a ausência, pelo id dela (editar e excluir recebem só o id). */
+async function recursoDaAusencia(ctx: ContextoUsuario, id: string): Promise<string> {
+  const { data, error } = await getSupabaseServerClient()
+    .from("recurso_ausencias")
+    .select("recurso_id")
+    .eq("tenant_id", ctx.tenantId)
+    .eq("id", id)
+    .is("excluido_em", null)
+    .maybeSingle();
+  if (error) falha(error);
+  if (!data) throw new ErroDominio("Ausência não encontrada");
+  return data.recurso_id as string;
+}
+
 /** Duas ausências do mesmo recurso não se sobrepõem: edita-se a existente. */
 async function exigirSemConflito(recursoId: string, inicio: Date, fim: Date, ignorar?: string) {
   let q = getSupabaseServerClient()
@@ -485,7 +546,7 @@ async function exigirSemConflito(recursoId: string, inicio: Date, fim: Date, ign
 }
 
 export async function criarAusencia(ctx: ContextoUsuario, d: DadosAusencia): Promise<string> {
-  exigirGestaoRecursos(ctx, "registrar ausências");
+  await exigirAusencia(ctx, d.recursoId, "registrar ausências");
   if (d.fim < d.inicio) throw new ErroDominio("Data final anterior à inicial");
   await exigirSemConflito(d.recursoId, d.inicio, d.fim);
 
@@ -511,7 +572,7 @@ export async function atualizarAusencia(
   id: string,
   d: Omit<DadosAusencia, "recursoId">,
 ): Promise<void> {
-  exigirGestaoRecursos(ctx, "alterar ausências");
+  await exigirAusencia(ctx, await recursoDaAusencia(ctx, id), "alterar ausências");
   if (d.fim < d.inicio) throw new ErroDominio("Data final anterior à inicial");
 
   const atual = await getSupabaseServerClient()
@@ -539,7 +600,7 @@ export async function atualizarAusencia(
 
 /** Exclusão lógica: a ausência sai da lista e do cronograma, e fica no histórico. */
 export async function excluirAusencia(ctx: ContextoUsuario, id: string): Promise<void> {
-  exigirGestaoRecursos(ctx, "excluir ausências");
+  await exigirAusencia(ctx, await recursoDaAusencia(ctx, id), "excluir ausências");
   const { data, error } = await getSupabaseServerClient()
     .from("recurso_ausencias")
     .update({ excluido_em: new Date().toISOString(), excluido_por: ctx.id })

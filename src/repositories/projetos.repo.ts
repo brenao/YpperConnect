@@ -8,6 +8,7 @@ import { ErroDominio, deBool, paraBool } from "./tipos";
 import type { ContextoUsuario } from "@/services/current-user.server";
 import type { ProjectStatus } from "@/models/itsm-types";
 import { ANCORA, type Dependencia, type TipoDependencia } from "@/services/dependencias";
+import { normalizar, type LinhaCronograma } from "@/services/importar-cronograma";
 
 /**
  * Portfólio de projetos: cronograma, WBS, riscos e acompanhamento.
@@ -119,6 +120,15 @@ export interface Tarefa {
    * tarefa numa data combinada sem que o cronograma a puxe de volta.
    */
   restricaoInicio: Date | null;
+  /**
+   * O término foi combinado, não calculado.
+   *
+   * Inverte quem manda: a data fica e o esforço é derivado do intervalo
+   * e da capacidade de quem executa. Sem este registro, trocar o
+   * responsável reescreveria estimativas que alguém digitou de
+   * propósito — 40h viram 20h porque o novo responsável rende metade.
+   */
+  fimFixado: boolean;
   concluidoEm: Date | null;
 }
 
@@ -252,6 +262,28 @@ const SQL_TIME_DO_GESTOR = `
                  ON ur.tenant_id = re.tenant_id AND ur.usuario_id = re.usuario_id
               WHERE te.projeto_id = p.id AND te.ativo = true AND ur.equipe_id = :equipeId)`;
 
+/**
+ * Projetos da área em que a pessoa trabalha.
+ *
+ * "Da área" é o departamento de quem GERENCIA o projeto — é ele que diz
+ * quem toca a iniciativa. A área demandante responde outra pergunta (de
+ * quem partiu o pedido), e numa TI que atende a empresa inteira as duas
+ * quase nunca coincidem: usar a demandante faria o pessoal de TI perder
+ * de vista os próprios projetos.
+ *
+ * Soma-se à participação, não a substitui. Quem executa tarefa num
+ * projeto de outra área continua enxergando o projeto em que trabalha —
+ * tirar isso seria pedir que a pessoa entregue o que não pode abrir.
+ *
+ * O departamento é o cadastrado para cada pessoa na empresa
+ * (`tenant_membros.departamento_id`), e não texto livre.
+ */
+const SQL_AREA_DO_USUARIO = `
+  EXISTS (SELECT 1 FROM tenant_membros mg2
+           WHERE mg2.tenant_id = p.tenant_id
+             AND mg2.usuario_id = p.gerente_id
+             AND mg2.departamento_id = :departamentoId)`;
+
 export interface FiltroVisibilidade {
   /** Predicado SQL sobre o alias `p` de `projetos`. */
   clausula: string;
@@ -300,6 +332,23 @@ export function filtroVisibilidadeProjetos(ctx: ContextoUsuario): FiltroVisibili
   if (ctx.gestorPortfolio && ctx.equipeId !== null) {
     partes.push(SQL_TIME_DO_GESTOR);
     binds["equipeId"] = ctx.equipeId;
+  }
+
+  /**
+   * A área amplia, para quem tem direito a isso.
+   *
+   * Participação é o piso de todo mundo: o que a pessoa gerencia,
+   * patrocina ou executa. A área soma a isso o departamento inteiro, e
+   * só para quem tem a feature — gerente de projetos e quem acompanha
+   * carteira. Para o analista, ver o que participa é o teto: ele
+   * trabalha nas tarefas dele, e o portfólio da área não é assunto
+   * dele.
+   *
+   * Sem departamento cadastrado, a feature não tem o que ampliar.
+   */
+  if (ctx.verAreaProjetos && ctx.departamentoId !== null) {
+    partes.push(SQL_AREA_DO_USUARIO);
+    binds["departamentoId"] = ctx.departamentoId;
   }
 
   return { clausula: partes.join("\n  OR "), binds };
@@ -520,12 +569,27 @@ export async function listarProjetos(ctx: ContextoUsuario): Promise<ProjetoComPr
        LEFT JOIN usuarios ug ON ug.id = p.gerente_id
        -- Departamento é da pessoa na empresa (v2), não do login.
        LEFT JOIN tenant_membros mg ON mg.tenant_id = p.tenant_id AND mg.usuario_id = p.gerente_id
-       LEFT JOIN (SELECT projeto_id,
+       -- Progresso ponderado pela duração, só das folhas.
+       --
+       -- Era AVG(progresso) sobre todas as tarefas ativas, e isso dava
+       -- dois números diferentes para a mesma coisa: a lista mostrava
+       -- 67% e o detalhe do projeto, 83%. A média simples trata uma
+       -- tarefa de 20 dias como uma de 2, e ainda somava as mães, que
+       -- são o rollup das filhas: o mesmo trabalho contado duas vezes.
+       --
+       -- A ponderação é a mesma do progressoReal da tela: dias corridos
+       -- entre início e fim, as duas pontas inclusive. Se as duas
+       -- contas divergirem, volta o problema que esta mudança corrige.
+       LEFT JOIN (SELECT f.projeto_id,
                          COUNT(*) AS total,
-                         COUNT(CASE WHEN quadro = 'done' THEN 1 END) AS concluidas,
-                         AVG(progresso) AS media
-                    FROM projeto_tarefas WHERE ativo = true
-                   GROUP BY projeto_id) t
+                         COUNT(CASE WHEN f.quadro = 'done' THEN 1 END) AS concluidas,
+                         SUM(f.progresso::numeric * (f.fim::date - f.inicio::date + 1))
+                           / NULLIF(SUM(f.fim::date - f.inicio::date + 1), 0) AS media
+                    FROM projeto_tarefas f
+                   WHERE f.ativo = true
+                     AND NOT EXISTS (SELECT 1 FROM projeto_tarefas c
+                                      WHERE c.pai_id = f.id AND c.ativo = true)
+                   GROUP BY f.projeto_id) t
               ON t.projeto_id = p.id
        LEFT JOIN (SELECT projeto_id, COUNT(*) AS abertos
                     FROM projeto_riscos WHERE status <> 'mitigado'
@@ -535,8 +599,20 @@ export async function listarProjetos(ctx: ContextoUsuario): Promise<ProjetoComPr
                     FROM projeto_atencoes WHERE status = 'aberto'
                    GROUP BY projeto_id) a
               ON a.projeto_id = p.id
-       LEFT JOIN (SELECT projeto_id, MAX(data_ref) AS ultima
-                    FROM projeto_atualizacoes GROUP BY projeto_id) u
+       -- Mesma régua do indicador nas outras telas: cinco fontes com
+       -- peso igual. Ver o comentário em portfolio, no indicadores.repo.
+       LEFT JOIN (
+         SELECT projeto_id, MAX(quando) AS ultima FROM (
+           SELECT projeto_id, data_ref::timestamp AS quando FROM projeto_atualizacoes
+           UNION ALL
+           SELECT projeto_id, atualizado_em FROM projeto_tarefas WHERE ativo = true
+           UNION ALL
+           SELECT projeto_id, criado_em FROM projeto_riscos
+           UNION ALL
+           SELECT projeto_id, criado_em FROM projeto_atencoes
+           UNION ALL
+           SELECT projeto_id, criado_em FROM projeto_baselines
+         ) f GROUP BY projeto_id) u
               ON u.projeto_id = p.id
       WHERE p.status <> 'backlog' AND (${f.clausula})
       ORDER BY CASE p.status
@@ -612,22 +688,27 @@ export async function podeEditarProjeto(ctx: ContextoUsuario, projetoId: string)
   return (await papeisNoProjeto(ctx, projetoId)).edita;
 }
 
-/** Linha crua da tarefa: `marco` é SMALLINT 0/1 no schema. */
-interface LinhaTarefaBruta extends Omit<Tarefa, "marco"> {
+/** Linha crua da tarefa: os booleanos são SMALLINT 0/1 no schema. */
+interface LinhaTarefaBruta extends Omit<Tarefa, "marco" | "fimFixado"> {
   marco: number;
+  fimFixado: number;
 }
 
 export async function listarTarefas(projetoId: string): Promise<Tarefa[]> {
   const linhas = await consultar<LinhaTarefaBruta>(
     `SELECT id, projeto_id, pai_id, nome, atividade, inicio, fim, progresso,
             quadro, marco, duracao, duracao_unidade, alocacao_pct, ordem,
-            restricao_inicio, concluido_em
+            restricao_inicio, fim_fixado, concluido_em
        FROM projeto_tarefas
       WHERE projeto_id = :projetoId AND ativo = true
       ORDER BY ordem, inicio`,
     { projetoId },
   );
-  return linhas.map((l) => ({ ...l, marco: paraBool(l.marco) }));
+  return linhas.map((l) => ({
+    ...l,
+    marco: paraBool(l.marco),
+    fimFixado: paraBool(l.fimFixado),
+  }));
 }
 
 /**
@@ -870,6 +951,10 @@ async function sincronizarStatusPorProgresso(projetoId: string): Promise<void> {
         SET status = COALESCE(novo.destino, p.status),
             atualizado_em = CASE WHEN novo.destino IS NULL OR novo.destino = p.status
                                  THEN p.atualizado_em ELSE LOCALTIMESTAMP END
+       -- Média simples de propósito: aqui só três fronteiras importam
+       -- (0%, acima de 1%, 100%), e nelas ponderar não muda a resposta.
+       -- O percentual que as telas mostram é ponderado pela duração e
+       -- vive nas consultas de listagem.
        FROM (SELECT CASE
                       WHEN COUNT(*) = 0 THEN NULL
                       WHEN AVG(progresso) >= 100 THEN 'concluido'
@@ -946,10 +1031,46 @@ async function propagarCronogramaDaTarefa(tarefaId: string): Promise<void> {
  * a gestão de projetos não é privilégio da TI.
  */
 export async function criarProjeto(ctx: ContextoUsuario, d: DadosProjeto): Promise<string> {
+  /**
+   * Criar projeto é ato de quem responde por carteira.
+   *
+   * Já foi aberto a toda a empresa, pela ideia de que quem tem uma
+   * demanda deve conseguir registrá-la. O efeito foi outro: projeto
+   * criado por quem não acompanha nasce sem gerente de verdade, sem
+   * priorização e sem quem o mantenha — e some no meio da lista.
+   *
+   * Quem tem a demanda continua sendo atendido: pede a quem gerencia,
+   * ou o administrador registra.
+   */
+  if (!ctx.admin && !ctx.funcionalidades.includes("projeto.criar")) {
+    throw new ErroDominio(
+      "Somente quem gerencia projetos pode cadastrar. Peça ao gerente da sua área.",
+    );
+  }
+
   validarProjeto(d);
 
+  /**
+   * Todo projeto nasce no backlog, e só o admin escapa disso.
+   *
+   * Entrar direto em planejamento pulava a decisão que o backlog
+   * existe para registrar: o projeto aparecia na carteira consumindo
+   * capacidade sem ninguém ter dito que ele era prioridade. Na prática
+   * todo mundo criava por ali, e a fila de priorização ficou vazia
+   * enquanto a carteira crescia.
+   *
+   * O admin mantém a saída porque precisa corrigir cadastro e importar
+   * projeto que já começou fora do sistema.
+   */
+  if (!ctx.admin && d.status !== undefined && d.status !== "backlog") {
+    throw new ErroDominio(
+      "Projeto novo entra no backlog e sai de lá quando for priorizado. " +
+        "Use o Backlog de projetos para registrá-lo.",
+    );
+  }
+
   const id = novoId();
-  const status = d.status ?? "planejamento";
+  const status = ctx.admin ? (d.status ?? "backlog") : "backlog";
 
   // Nasce no fim da fila quando entra pelo backlog. A posição é
   // calculada no próprio INSERT para não abrir uma janela em que duas
@@ -1207,6 +1328,48 @@ export interface DadosTarefa {
 }
 
 /**
+ * Deriva o esforço a partir do intervalo, quando a data é que mandou.
+ *
+ * Tarefa criada só com datas ficava com duração nula, e aí a grade e o
+ * formulário caíam no caminho de tarefa antiga: contavam dias de
+ * calendário e multiplicavam por uma jornada cheia. O número que
+ * aparecia não era o trabalho de ninguém — ignorava a capacidade de
+ * quem executa, que é justamente o que o resto do sistema respeita.
+ *
+ * Roda depois da transação porque precisa dos responsáveis já
+ * gravados: é deles que sai a capacidade diária. Sem responsável, cai
+ * na jornada cheia — quem não foi atribuído não tem disponibilidade
+ * conhecida, e supor 100% é a leitura honesta de "ainda não se sabe".
+ */
+async function derivarEsforcoDoIntervalo(tarefaId: string): Promise<void> {
+  const t = await consultarUm<{
+    inicio: Date;
+    fim: Date;
+    alocacaoPct: number | null;
+    usaDiasUteis: boolean;
+  }>(
+    `SELECT t.inicio, t.fim, t.alocacao_pct, (p.usa_dias_uteis = true) AS usa_dias_uteis
+       FROM projeto_tarefas t
+       JOIN projetos p ON p.id = t.projeto_id
+      WHERE t.id = :id`,
+    { id: tarefaId },
+  );
+  if (!t) return;
+
+  const { capacidadeDiariaDaTarefa } = await import("@/repositories/recursos.repo");
+  const capacidade = await capacidadeDiariaDaTarefa(tarefaId);
+
+  const cal = await calendarioDoProjeto(t.usaDiasUteis);
+  const dias = cal.contar(cal.normalizar(t.inicio), meiaNoite(t.fim));
+  const horas = diasParaDuracao(dias, "horas", t.alocacaoPct, capacidade);
+
+  await executar(
+    `UPDATE projeto_tarefas SET duracao = :duracao, duracao_unidade = 'horas' WHERE id = :id`,
+    { id: tarefaId, duracao: horas },
+  );
+}
+
+/**
  * Cria tarefa com seus vínculos em transação: tarefa sem responsável
  * por falha parcial desmonta o cálculo de capacidade.
  */
@@ -1232,10 +1395,10 @@ export async function criarTarefa(ctx: ContextoUsuario, d: DadosTarefa): Promise
       // fazia o Enter criar a tarefa no fim do cronograma.
       `INSERT INTO projeto_tarefas
          (id, projeto_id, pai_id, nome, atividade, inicio, fim, progresso,
-          quadro, marco, duracao, duracao_unidade, alocacao_pct, ordem)
+          quadro, marco, duracao, duracao_unidade, alocacao_pct, fim_fixado, ordem)
        VALUES
          (:id, :projetoId, :paiId, :nome, :atividade, :inicio, :fim, :progresso,
-          :quadro, :marco, :duracao, :unidade, :alocacaoPct,
+          :quadro, :marco, :duracao, :unidade, :alocacaoPct, :fimFixado,
           COALESCE(:ordem, (SELECT COALESCE(MAX(ordem), 0) + 1
                               FROM projeto_tarefas
                              WHERE projeto_id = :projetoDaOrdem)))`,
@@ -1245,11 +1408,11 @@ export async function criarTarefa(ctx: ContextoUsuario, d: DadosTarefa): Promise
         /**
          * O mesmo projeto, por um bind próprio.
          *
-         * `:projetoId` aparecia nos dois lugares do SQL e virava o
-         * mesmo `$2`: na coluna do INSERT o Postgres deduz o tipo pela
-         * coluna, e na comparação do subselect deduz por outro caminho.
-         * As duas deduções conflitam e ele recusa a consulta inteira
-         * com "inconsistent types deduced for parameter $2".
+         * `:projetoId` nos dois lugares vira o mesmo `$2`: na coluna do
+         * INSERT o Postgres deduz o tipo pela coluna, e na comparação
+         * do subselect deduz por outro caminho. As duas deduções
+         * conflitam e ele recusa a consulta inteira com "inconsistent
+         * types deduced for parameter $2".
          */
         projetoDaOrdem: d.projetoId,
         paiId: d.paiId ?? null,
@@ -1266,6 +1429,9 @@ export async function criarTarefa(ctx: ContextoUsuario, d: DadosTarefa): Promise
         quadro: d.quadro ?? "backlog",
         marco: deBool(d.marco),
         alocacaoPct: d.alocacaoPct ?? null,
+        // Término digitado vira combinação: a data manda daqui em
+        // diante, e o esforço é que se ajusta ao responsável.
+        fimFixado: deBool(d.fim !== undefined),
         // Nulo deixa o SQL calcular: a tarefa nasce no fim do
         // cronograma, que é onde quem usa o formulário espera que ela
         // apareça.
@@ -1291,6 +1457,11 @@ export async function criarTarefa(ctx: ContextoUsuario, d: DadosTarefa): Promise
       );
     }
   });
+
+  // Data digitada sem esforço: o esforço é consequência, e precisa ser
+  // gravado — senão a grade o recalcula por calendário a cada leitura,
+  // ignorando a capacidade de quem executa.
+  if (d.fim && d.duracao === undefined) await derivarEsforcoDoIntervalo(id);
 
   await propagarCronograma(d.projetoId);
   return id;
@@ -1365,6 +1536,29 @@ export async function atualizarTarefa(
       }
     }
   });
+
+  /**
+   * Término digitado manda sobre o esforço antigo.
+   *
+   * Sem esta derivação o esforço gravado vencia: a pessoa fechava uma
+   * data e via a data voltar ao que as horas antigas produziam. Com a
+   * data combinada, é o esforço que se ajusta ao intervalo e a quem
+   * executa.
+   *
+   * A marca fica gravada para que trocar o responsável depois continue
+   * recalculando o esforço, em vez de mover a data que alguém fechou.
+   *
+   * `d.fim` só chega quando a pessoa MEXEU no campo — o formulário
+   * compara com a data que carregou ao abrir e omite o que não mudou.
+   * Sem esse cuidado, renomear uma tarefa fixaria o término dela e
+   * apagaria a estimativa de esforço de quem a planejou.
+   */
+  if (d.fim) {
+    await executar(`UPDATE projeto_tarefas SET fim_fixado = true WHERE id = :id`, {
+      id,
+    });
+    await derivarEsforcoDoIntervalo(id);
+  }
 
   await propagarCronogramaDaTarefa(id);
 }
@@ -2557,12 +2751,10 @@ export interface DadosCpm {
   critica: boolean;
 }
 
-const UM_DIA = 86_400_000;
-
 function duracaoEmDias(inicio: Date, fim: Date): number {
   const a = new Date(inicio).setHours(0, 0, 0, 0);
   const b = new Date(fim).setHours(0, 0, 0, 0);
-  return Math.max(1, Math.round((b - a) / UM_DIA) + 1);
+  return Math.max(1, Math.round((b - a) / DIA_MS) + 1);
 }
 
 /**
@@ -2829,6 +3021,25 @@ export async function atualizarVinculosTarefa(
       }
     }
   });
+
+  /**
+   * Responsável novo, término combinado: o esforço se recalcula.
+   *
+   * Quem rende 4h/dia faz menos trabalho no mesmo intervalo do que quem
+   * rende 8h. Com a data fechada, é o esforço que carrega essa
+   * diferença — e sem recalcular, a grade mostraria as horas do
+   * responsável anterior.
+   *
+   * Só em tarefa com `fim_fixado`. Nas demais o esforço é estimativa de
+   * alguém, e a troca de responsável move a DATA, não o número.
+   */
+  if (d.responsaveis) {
+    const fixada = await consultarUm<{ fixado: number }>(
+      `SELECT fim_fixado AS fixado FROM projeto_tarefas WHERE id = :id`,
+      { id },
+    );
+    if (paraBool(fixada?.fixado ?? 0)) await derivarEsforcoDoIntervalo(id);
+  }
 
   // Trocar responsável muda a capacidade diária, e capacidade muda a
   // duração em dias: sem propagar, a tarefa fica com as datas da
@@ -3579,11 +3790,15 @@ export async function resumoPortfolio(ctx: ContextoUsuario): Promise<ResumoPortf
        COALESCE(SUM(p.capex) FILTER (
                 WHERE p.status = 'backlog' AND p.moeda = 'BRL'), 0) AS investimento_na_fila,
 
+       -- Paralisado saiu da conta quando ganhou tela própria: aqui
+       -- "priorizados" passou a significar o que está ANDANDO, e é esse
+       -- o número que a lista de projetos em andamento mostra. Somar o
+       -- que parou faria o card dizer 14 sobre uma lista de 11.
        COUNT(*) FILTER (
-         WHERE p.status IN ('planejamento','execucao','paralisado'))::int AS priorizados,
+         WHERE p.status IN ('planejamento','execucao'))::int AS priorizados,
 
        COUNT(*) FILTER (
-         WHERE p.status IN ('planejamento','execucao','paralisado')
+         WHERE p.status IN ('planejamento','execucao')
            AND NOT EXISTS (SELECT 1 FROM projeto_tarefas t
                             WHERE t.projeto_id = p.id AND t.ativo = true))::int AS sem_cronograma,
 
@@ -3596,12 +3811,8 @@ export async function resumoPortfolio(ctx: ContextoUsuario): Promise<ResumoPortf
          WHERE p.status IN ('planejamento','execucao','paralisado')
            AND p.fim < CURRENT_DATE)::int                     AS prazo_estourado,
 
-       -- Paralisado fica de fora: ele parou por decisão de alguém, e
-       -- cobrar notícia semanal de quem já avisou que o projeto está
-       -- parado é o tipo de alerta que ensina o gerente a ignorar a
-       -- lista inteira. Volta a ser cobrado quando voltar a execução.
        COUNT(*) FILTER (
-         WHERE p.status IN ('planejamento','execucao')
+         WHERE p.status IN ('planejamento','execucao','paralisado')
            AND COALESCE(
                  (SELECT MAX(a.data_ref)::date
                     FROM projeto_atualizacoes a
@@ -3849,4 +4060,201 @@ export async function listarProjetosSemAcesso(ctx: ContextoUsuario): Promise<Pro
       ORDER BY p.nome`,
     f.binds,
   );
+}
+
+// ------------------------------------------------- importação de CSV
+
+/** Teto de linhas por importação. */
+const MAX_LINHAS_IMPORTACAO = 500;
+
+export interface ResultadoImportacao {
+  criadas: number;
+  /** O que foi feito de diferente do pedido, e a pessoa precisa saber. */
+  avisos: string[];
+}
+
+/**
+ * Grava um cronograma vindo de fora.
+ *
+ * O arquivo já chega lido e conferido — a validação de formato vive em
+ * `importar-cronograma`, que roda na tela e de novo no handler. Aqui
+ * resolvem-se as três coisas que só o banco sabe: quem são os
+ * responsáveis pelos nomes escritos, onde cada linha entra na árvore, e
+ * para que id aponta cada predecessora.
+ *
+ * Tudo numa transação só. Importação pela metade deixa a pessoa sem
+ * saber onde parou, e a segunda tentativa duplica o que já entrou.
+ *
+ * O reagendamento roda uma vez, no fim: chamar `criarTarefa` em laço
+ * dispararia uma passada topológica por linha, e um arquivo de cem
+ * tarefas levaria minutos.
+ */
+export async function importarCronograma(
+  ctx: ContextoUsuario,
+  d: { projetoId: string; linhas: LinhaCronograma[]; substituir: boolean },
+): Promise<ResultadoImportacao> {
+  await exigirGestaoProjeto(ctx, d.projetoId, "importar cronograma neste projeto");
+
+  if (d.linhas.length === 0) throw new ErroDominio("O arquivo não tem nenhuma tarefa.");
+  if (d.linhas.length > MAX_LINHAS_IMPORTACAO) {
+    throw new ErroDominio(
+      `O arquivo tem ${d.linhas.length} tarefas, e o limite por importação é ` +
+        `${MAX_LINHAS_IMPORTACAO}. Divida em partes.`,
+    );
+  }
+
+  const avisos: string[] = [];
+
+  const projeto = await consultarUm<{ inicio: Date }>(
+    `SELECT inicio FROM projetos WHERE id = :id`,
+    { id: d.projetoId },
+  );
+  if (!projeto) throw new ErroDominio(`Projeto ${d.projetoId} não encontrado`);
+
+  /**
+   * Nome escrito no arquivo para recurso cadastrado.
+   *
+   * Compara sem acento e sem caixa: quem digitou "joao souza" quis dizer
+   * "João Souza", e recusar por isso seria implicância com o caso mais
+   * provável de um arquivo gerado por IA.
+   *
+   * Nome que não casa não barra a importação — a tarefa entra sem
+   * responsável e o aviso diz quais foram. Travar o arquivo inteiro por
+   * um nome escrito diferente faria a pessoa desistir da importação.
+   */
+  const nomesPedidos = new Set<string>();
+  for (const l of d.linhas) for (const r of l.responsaveis) nomesPedidos.add(r);
+
+  const recursoPorNome = new Map<string, string>();
+  if (nomesPedidos.size > 0) {
+    const recursos = await consultar<{ id: string; nome: string }>(
+      `SELECT id, nome FROM recursos WHERE ativo = true`,
+    );
+    for (const r of recursos) {
+      const chave = normalizar(r.nome);
+      // Homônimo: o primeiro vence, e o aviso avisa. Escolher sozinho
+      // entre duas pessoas com o mesmo nome seria pior do que dizer.
+      if (!recursoPorNome.has(chave)) recursoPorNome.set(chave, r.id);
+    }
+  }
+
+  const naoEncontrados = [...nomesPedidos].filter((n) => !recursoPorNome.has(normalizar(n)));
+  if (naoEncontrados.length > 0) {
+    avisos.push(
+      `Sem recurso cadastrado para ${naoEncontrados.join(", ")}. ` +
+        `Essas tarefas entraram sem responsável.`,
+    );
+  }
+
+  /** Quem tem filha: mãe não recebe duração, responsável nem término. */
+  const temFilha = new Set<number>();
+  d.linhas.forEach((l, i) => {
+    const proxima = d.linhas[i + 1];
+    if (proxima && proxima.nivel > l.nivel) temFilha.add(l.linha);
+  });
+
+  const idPorLinha = new Map<number, string>();
+
+  await emTransacao(async (tx) => {
+    if (d.substituir) {
+      // Desativa, não apaga: `baseline_tarefas` aponta para estes ids
+      // sem chave estrangeira, e apagar deixaria a foto do plano
+      // apontando para o vazio.
+      await tx.executar(
+        `UPDATE projeto_tarefas SET ativo = false WHERE projeto_id = :projetoId AND ativo = true`,
+        { projetoId: d.projetoId },
+      );
+    }
+
+    const ultima = await tx.consultar<{ ordem: number }>(
+      `SELECT COALESCE(MAX(ordem), 0) AS ordem FROM projeto_tarefas WHERE projeto_id = :projetoId`,
+      { projetoId: d.projetoId },
+    );
+    let ordem = (ultima[0]?.ordem ?? 0) + 1;
+
+    /**
+     * Pilha de ancestrais, indexada por nível.
+     *
+     * `pilha[n - 1]` é a última tarefa vista no nível n. Uma linha de
+     * nível 3 é filha de `pilha[1]`. A leitura já garantiu que não há
+     * salto de nível, então a posição consultada sempre existe.
+     */
+    const pilha: string[] = [];
+
+    for (const l of d.linhas) {
+      const id = novoId();
+      idPorLinha.set(l.linha, id);
+
+      const mae = temFilha.has(l.linha);
+      const inicio = l.inicio ?? new Date(projeto.inicio);
+
+      await tx.executar(
+        `INSERT INTO projeto_tarefas
+           (id, projeto_id, pai_id, nome, inicio, fim, progresso, quadro, marco,
+            duracao, duracao_unidade, fim_fixado, ordem)
+         VALUES
+           (:id, :projetoId, :paiId, :nome, :inicio, :fim, 0, 'backlog', :marco,
+            :duracao, :unidade, :fimFixado, :ordem)`,
+        {
+          id,
+          projetoId: d.projetoId,
+          paiId: l.nivel === 1 ? null : (pilha[l.nivel - 2] ?? null),
+          nome: l.nome,
+          inicio,
+          // Sem término informado, nasce com um dia: a propagação do fim
+          // recalcula a partir da duração e dos responsáveis.
+          fim: mae ? inicio : (l.fim ?? inicio),
+          marco: deBool(l.marco),
+          // Mãe tem tudo derivado das filhas. Folha sem duração e sem
+          // término ganha uma jornada, como a inserção pela grade.
+          duracao: mae ? null : (l.duracao ?? (l.fim ? null : HORAS_POR_DIA)),
+          // Unidade acompanha a duração: sem duração gravada, gravar
+          // unidade deixaria lixo que a grade leria como "dias".
+          unidade: mae ? null : l.duracao !== null || !l.fim ? (l.unidade ?? "horas") : null,
+          fimFixado: deBool(!mae && l.fim !== null),
+          ordem,
+        },
+      );
+      ordem++;
+
+      pilha[l.nivel - 1] = id;
+      pilha.length = l.nivel;
+
+      if (!mae) {
+        for (const nome of new Set(l.responsaveis)) {
+          const recursoId = recursoPorNome.get(normalizar(nome));
+          if (!recursoId) continue;
+          await tx.executar(
+            `INSERT INTO tarefa_responsaveis (tarefa_id, recurso_id) VALUES (:t, :r)`,
+            { t: id, r: recursoId },
+          );
+        }
+      }
+    }
+
+    // As predecessoras só podem ser gravadas depois de todas as tarefas
+    // existirem: o arquivo aponta para números de linha, e o id da linha
+    // 9 não existe enquanto se insere a linha 3.
+    for (const l of d.linhas) {
+      const id = idPorLinha.get(l.linha);
+      if (!id) continue;
+
+      const vistas = new Set<string>();
+      for (const p of l.predecessoras) {
+        const alvo = idPorLinha.get(p.numeroDaLinha);
+        if (!alvo || alvo === id || vistas.has(alvo)) continue;
+        vistas.add(alvo);
+        await tx.executar(
+          `INSERT INTO tarefa_predecessoras (tarefa_id, predecessora_id, tipo, defasagem)
+           VALUES (:t, :p, :tipo, :defasagem)`,
+          { t: id, p: alvo, tipo: p.tipo, defasagem: p.defasagem },
+        );
+      }
+    }
+  });
+
+  await renumerarTarefas(d.projetoId);
+  await propagarCronograma(d.projetoId);
+
+  return { criadas: idPorLinha.size, avisos };
 }

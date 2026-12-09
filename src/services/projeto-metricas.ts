@@ -18,8 +18,23 @@ export const SEMAFORO_CLASSE: Record<Semaforo, string> = {
   vermelho: "bg-destructive/12 text-destructive border-destructive/30",
 };
 
-/** Atraso a partir do qual o projeto passa de amarelo para vermelho. */
-const TOLERANCIA_ATRASO = 15;
+/**
+ * Atraso a partir do qual o projeto passa de amarelo para vermelho.
+ *
+ * Exportada porque a lista de projetos tem o próprio semáforo — ela não
+ * carrega baseline e calcula o esperado pelas datas atuais — e as duas
+ * precisam concordar sobre quando um desvio deixa de ser risco e vira
+ * atraso. Enquanto a lista usava 25 e o detalhe 15, o mesmo projeto era
+ * "Atrasado" num lugar e "risco de atraso" no outro.
+ */
+export const TOLERANCIA_ATRASO = 15;
+
+/** Rótulos do semáforo de prazo, iguais em toda a aplicação. */
+export const SEMAFORO_PRAZO_LABEL: Record<Semaforo, string> = {
+  verde: "No prazo",
+  amarelo: "Risco de atraso",
+  vermelho: "Atrasado",
+};
 
 // ------------------------------------------------------------ progresso
 
@@ -78,8 +93,20 @@ export function progressoReal(tarefas: TarefaCalculada[]): number {
 /**
  * Verde em dia, amarelo atrasado até 15 pontos, vermelho acima disso.
  * Adiantado nunca é alerta.
+ *
+ * `prazoVencido` entra porque o desvio sozinho não conta a história
+ * toda: um projeto com 83% feito contra 86% esperado está dentro da
+ * tolerância, e ainda assim pode ter passado da data de entrega. A
+ * lista de projetos já tratava isso como vermelho e o detalhe não, e o
+ * mesmo projeto aparecia como "Atrasado" num lugar e "Risco de atraso"
+ * no outro — dois números para a mesma pergunta destroem a confiança na
+ * tela inteira.
+ *
+ * Data vencida sem encerrar é fato, não risco: vermelho direto, qualquer
+ * que seja o progresso.
  */
-export function semaforoPrazo(esperado: number, real: number): Semaforo {
+export function semaforoPrazo(esperado: number, real: number, prazoVencido = false): Semaforo {
+  if (prazoVencido) return "vermelho";
   const atraso = esperado - real;
   if (atraso <= 0) return "verde";
   if (atraso <= TOLERANCIA_ATRASO) return "amarelo";
