@@ -17,7 +17,13 @@ import { sessaoFn } from "../services/sessao.functions";
 import { rotaNoPlano } from "@/models/plano";
 
 /** Rotas abertas: não exigem sessão. */
-const ROTAS_PUBLICAS = ["/login", "/auth/confirm", "/contratar", "/esqueci-senha"];
+const ROTAS_PUBLICAS = [
+  "/login",
+  "/auth/confirm",
+  "/auth/callback",
+  "/contratar",
+  "/esqueci-senha",
+];
 /** Prefixos públicos (com parâmetro). */
 const PREFIXOS_PUBLICOS = ["/indicacao/"];
 

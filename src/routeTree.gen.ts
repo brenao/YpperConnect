@@ -36,6 +36,7 @@ import { Route as AdministracaoSistemasRouteImport } from './routes/administraca
 import { Route as AdministracaoUsuariosRouteImport } from './routes/administracao.usuarios'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiRotinasRouteImport } from './routes/api/rotinas'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as IndicacaoCodigoRouteImport } from './routes/indicacao.$codigo'
 import { Route as PlataformaComercialRouteImport } from './routes/plataforma.comercial'
@@ -181,6 +182,11 @@ const ApiRotinasRoute = ApiRotinasRouteImport.update({
   path: '/api/rotinas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthConfirmRoute = AuthConfirmRouteImport.update({
   id: '/auth/confirm',
   path: '/auth/confirm',
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/rotinas': typeof ApiRotinasRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
@@ -274,6 +281,7 @@ export interface FileRoutesByTo {
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/rotinas': typeof ApiRotinasRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
@@ -310,6 +318,7 @@ export interface FileRoutesById {
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/rotinas': typeof ApiRotinasRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
@@ -347,6 +356,7 @@ export interface FileRouteTypes {
     | '/administracao/usuarios'
     | '/api/chat'
     | '/api/rotinas'
+    | '/auth/callback'
     | '/auth/confirm'
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
@@ -382,6 +392,7 @@ export interface FileRouteTypes {
     | '/administracao/usuarios'
     | '/api/chat'
     | '/api/rotinas'
+    | '/auth/callback'
     | '/auth/confirm'
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
@@ -417,6 +428,7 @@ export interface FileRouteTypes {
     | '/administracao/usuarios'
     | '/api/chat'
     | '/api/rotinas'
+    | '/auth/callback'
     | '/auth/confirm'
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
@@ -453,6 +465,7 @@ export interface RootRouteChildren {
   AdministracaoUsuariosRoute: typeof AdministracaoUsuariosRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiRotinasRoute: typeof ApiRotinasRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   IndicacaoCodigoRoute: typeof IndicacaoCodigoRoute
   PlataformaComercialRoute: typeof PlataformaComercialRoute
@@ -653,6 +666,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRotinasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/confirm': {
       id: '/auth/confirm'
       path: '/auth/confirm'
@@ -725,6 +745,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministracaoUsuariosRoute: AdministracaoUsuariosRoute,
   ApiChatRoute: ApiChatRoute,
   ApiRotinasRoute: ApiRotinasRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   IndicacaoCodigoRoute: IndicacaoCodigoRoute,
   PlataformaComercialRoute: PlataformaComercialRoute,

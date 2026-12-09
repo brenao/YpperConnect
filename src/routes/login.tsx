@@ -6,7 +6,7 @@ import logo from "@/assets/beagleone-logo.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { entrarFn, sairFn, sessaoFn } from "@/services/sessao.functions";
+import { entrarFn, entrarMicrosoftFn, sairFn, sessaoFn } from "@/services/sessao.functions";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Entrar · BeagleOne" }] }),
@@ -54,6 +54,20 @@ function LoginPage() {
       setErro(falha instanceof Error ? falha.message : "Não foi possível entrar.");
     } finally {
       setEnviando(false);
+    }
+  }
+
+  const [microsoft, setMicrosoft] = useState(false);
+
+  async function entrarComMicrosoft() {
+    setErro(null);
+    setMicrosoft(true);
+    try {
+      const { url } = await entrarMicrosoftFn();
+      window.location.assign(url);
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : "Não foi possível entrar com a Microsoft.");
+      setMicrosoft(false);
     }
   }
 
@@ -130,13 +144,42 @@ function LoginPage() {
               </p>
             ) : null}
 
-            <Button type="submit" className="w-full" disabled={enviando}>
+            <Button type="submit" className="w-full" disabled={enviando || microsoft}>
               {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
               Entrar
+            </Button>
+
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              ou
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2"
+              disabled={enviando || microsoft}
+              onClick={entrarComMicrosoft}
+            >
+              {microsoft ? <Loader2 className="size-4 animate-spin" /> : <LogoMicrosoft />}
+              Entrar com Microsoft
             </Button>
           </form>
         )}
       </div>
     </div>
+  );
+}
+
+/** Os quatro quadrados da Microsoft, nas cores oficiais. */
+function LogoMicrosoft() {
+  return (
+    <svg viewBox="0 0 21 21" className="size-4" aria-hidden="true">
+      <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+      <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+    </svg>
   );
 }

@@ -209,6 +209,81 @@ export async function entrar(email: string, senha: string): Promise<{ erro: stri
   return { erro: error.message };
 }
 
+/**
+ * Login com a conta Microsoft (Entra ID), pelo provedor "azure" do
+ * Supabase. Devolve o endereço da Microsoft para onde o navegador vai.
+ * O fluxo é PKCE: o verificador fica num cookie desta sessão e só quem
+ * começou o login consegue concluí-lo em /auth/callback.
+ */
+export async function iniciarLoginMicrosoft(): Promise<{ url: string }> {
+  const { urlDoApp } = await import("@/repositories/usuarios.repo");
+  const supabase = getSupabaseServerClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "azure",
+    options: {
+      redirectTo: `${urlDoApp()}/auth/callback`,
+      scopes: "email",
+      skipBrowserRedirect: true,
+    },
+  });
+  if (error || !data.url) {
+    throw new Error(error?.message ?? "Não foi possível iniciar o login com a Microsoft.");
+  }
+  return { url: data.url };
+}
+
+/**
+ * Volta da Microsoft: troca o código pela sessão.
+ *
+ * Só entra quem já tem acesso (membro de uma empresa, operador da
+ * plataforma ou afiliado). Conta Microsoft sem convite sai na hora, e a
+ * conta de login criada agora nesse caminho é apagada: o BeagleOne não
+ * acumula cadastros de quem só clicou no botão.
+ */
+export async function concluirLoginExterno(code: string): Promise<{ erro: string | null }> {
+  const supabase = getSupabaseServerClient();
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  if (error || !data.user) {
+    return {
+      erro:
+        error?.code === "bad_code_verifier" || error?.code === "flow_state_not_found"
+          ? "O login demorou ou foi aberto em outra janela. Tente de novo."
+          : (error?.message ?? "Não foi possível concluir o login."),
+    };
+  }
+
+  const u = data.user;
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const admin = getSupabaseAdmin();
+  const [membro, operador, afiliado] = await Promise.all([
+    admin
+      .from("tenant_membros")
+      .select("tenant_id", { count: "exact", head: true })
+      .eq("usuario_id", u.id)
+      .eq("ativo", true),
+    admin
+      .from("plataforma_admins")
+      .select("usuario_id", { count: "exact", head: true })
+      .eq("usuario_id", u.id),
+    admin.from("afiliados").select("id", { count: "exact", head: true }).eq("usuario_id", u.id),
+  ]);
+  if ((membro.count ?? 0) + (operador.count ?? 0) + (afiliado.count ?? 0) > 0) {
+    return { erro: null };
+  }
+
+  await supabase.auth.signOut();
+  // Conta nascida agora, só com a identidade Microsoft: apagar.
+  const nova = Date.now() - Date.parse(u.created_at) < 10 * 60 * 1000;
+  const soMicrosoft = (u.identities ?? []).every((i) => i.provider === "azure");
+  if (nova && soMicrosoft) await admin.auth.admin.deleteUser(u.id).catch(() => {});
+
+  return {
+    erro:
+      `A conta Microsoft ${u.email ?? ""} não tem acesso ao BeagleOne. ` +
+      `Peça ao administrador da sua empresa um convite para este e-mail.`,
+  };
+}
+
 export async function sair(): Promise<void> {
   const supabase = getSupabaseServerClient();
   await supabase.auth.signOut();

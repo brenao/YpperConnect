@@ -124,6 +124,18 @@ export const trocarTenantFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const entrarMicrosoftFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { iniciarLoginMicrosoft } = await servidor();
+  return iniciarLoginMicrosoft();
+});
+
+export const concluirLoginExternoFn = createServerFn({ method: "POST" })
+  .validator(z.object({ code: z.string().min(10).max(500) }))
+  .handler(async ({ data }) => {
+    const { concluirLoginExterno } = await servidor();
+    return concluirLoginExterno(data.code);
+  });
+
 export const confirmarLinkFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
