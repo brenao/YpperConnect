@@ -5,6 +5,7 @@ import {
   Ticket,
   GitPullRequestArrow,
   SearchCode,
+  HardDrive,
   BookOpen,
   Boxes,
   GanttChartSquare,
@@ -85,6 +86,7 @@ const nav = [
   { to: "/chamados", label: "Chamados", icon: Ticket },
   { to: "/mudancas", label: "Mudanças", icon: GitPullRequestArrow },
   { to: "/problemas", label: "Problemas", icon: SearchCode },
+  { to: "/ativos", label: "Ativos", icon: HardDrive },
   /**
    * Os rótulos das três listas repetiam "Projetos" e o do meio não
    * cabia na barra — virava "Projetos em andame…", que é pior do que

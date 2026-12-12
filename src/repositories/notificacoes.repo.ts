@@ -115,10 +115,13 @@ export type TipoNotificacao =
   /** Mudança enviada: pedido de voto aos aprovadores. */
   | "mudanca_aprovacao"
   /** Mudança aprovada ou rejeitada: aviso a quem pediu e ao responsável. */
-  | "mudanca_decidida";
+  | "mudanca_decidida"
+  /** Garantia, licença ou contrato de ativo perto de vencer. */
+  | "ativo_vencimento";
 
 /** A que registro a notificação se refere. */
-export type ReferenciaNotificacao = "chamado" | "projeto" | "solicitacao_acesso" | "mudanca";
+export type ReferenciaNotificacao =
+  "chamado" | "projeto" | "solicitacao_acesso" | "mudanca" | "ativo";
 
 export interface NovaNotificacao {
   tipo: TipoNotificacao;

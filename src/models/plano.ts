@@ -29,7 +29,15 @@ export interface SituacaoPlano {
 }
 
 const ROTAS_POR_MODULO: Record<ModuloComercial, string[]> = {
-  itsm: ["/chamados", "/mudancas", "/problemas", "/catalogo", "/conhecimento", "/governanca"],
+  itsm: [
+    "/chamados",
+    "/mudancas",
+    "/problemas",
+    "/ativos",
+    "/catalogo",
+    "/conhecimento",
+    "/governanca",
+  ],
   projetos: ["/projetos", "/backlog", "/paralisados", "/matriz", "/recursos", "/diretoria"],
   ia: ["/assistente"],
 };

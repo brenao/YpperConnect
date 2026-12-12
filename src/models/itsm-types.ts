@@ -320,6 +320,12 @@ export const APP_MODULES: AppModule[] = [
     grupo: "Operação",
   },
   {
+    key: "/ativos",
+    label: "Ativos",
+    descricao: "Inventário de hardware, software, licenças e contratos (CMDB).",
+    grupo: "Operação",
+  },
+  {
     key: "/catalogo",
     label: "Catálogo de serviços",
     descricao: "Serviços de TI publicados.",

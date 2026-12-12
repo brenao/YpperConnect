@@ -62,6 +62,7 @@ import {
   vincularChamadoMudancaFn,
 } from "@/services/mudancas.functions";
 import { cn } from "@/lib/utils";
+import { AtivosVinculados } from "@/views/ativos-vinculados";
 
 export function SeloStatusMudanca({ status }: { status: Mudanca["status"] }) {
   return (
@@ -410,6 +411,13 @@ export function DetalheMudancaSheet({
                   </form>
                 ) : null}
               </section>
+
+              {/* ------------------------------------------ ativos afetados */}
+              <AtivosVinculados
+                alvo="mudanca"
+                alvoId={m.id}
+                editavel={!["concluida", "falhou", "cancelada"].includes(m.status)}
+              />
 
               {/* ---------------------------------------------- histórico */}
               <section>

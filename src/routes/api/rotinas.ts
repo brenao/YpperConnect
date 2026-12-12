@@ -33,6 +33,9 @@ async function executar(): Promise<Response> {
 
   // Sem navegador: percorre as empresas, agindo em nome do admin de cada uma.
   const lembretes = await gerarLembretesTodasEmpresas();
+  // Garantias, licenças e contratos de ativos perto de vencer.
+  const { gerarAvisosAtivos } = await import("@/services/ativos-avisos.server");
+  const ativos = await gerarAvisosAtivos();
   const fila = await processarFila();
   // Fim do desconto do cupom, fim do split e carteiras novas de afiliado.
   const gateway = await sincronizarGateway();
@@ -41,7 +44,13 @@ async function executar(): Promise<Response> {
   const encerradas = await getSupabaseAdmin().rpc("encerrar_assinaturas_vencidas");
   if (encerradas.error) console.error("Falha ao encerrar assinaturas:", encerradas.error.message);
 
-  return Response.json({ lembretes, fila, gateway, assinaturasEncerradas: encerradas.data ?? 0 });
+  return Response.json({
+    lembretes,
+    ativos,
+    fila,
+    gateway,
+    assinaturasEncerradas: encerradas.data ?? 0,
+  });
 }
 
 export const Route = createFileRoute("/api/rotinas")({

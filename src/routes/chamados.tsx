@@ -50,6 +50,7 @@ import {
 import { cn } from "@/lib/utils";
 import { FASE_PROBLEMA_LABEL, type FaseProblema } from "@/models/problemas";
 import { resumoProblemaFn } from "@/services/problemas.functions";
+import { AtivosVinculados } from "@/views/ativos-vinculados";
 
 const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
 
@@ -809,6 +810,14 @@ function Chamados() {
 
                 {atual.problemaVinculadoId ? (
                   <QuadroProblema problemaId={atual.problemaVinculadoId} />
+                ) : null}
+
+                {isTi || usuario.data?.modulos.includes("/ativos") ? (
+                  <AtivosVinculados
+                    alvo="chamado"
+                    alvoId={atual.id}
+                    editavel={atual.status !== "fechado"}
+                  />
                 ) : null}
 
                 {atual.tipo === "problema" ? (

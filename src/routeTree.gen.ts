@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AfiliadoRouteImport } from './routes/afiliado'
 import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AssistenteRouteImport } from './routes/assistente'
+import { Route as AtivosRouteImport } from './routes/ativos'
 import { Route as BacklogRouteImport } from './routes/backlog'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as ChamadosRouteImport } from './routes/chamados'
@@ -65,6 +66,11 @@ const AssinaturaRoute = AssinaturaRouteImport.update({
 const AssistenteRoute = AssistenteRouteImport.update({
   id: '/assistente',
   path: '/assistente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtivosRoute = AtivosRouteImport.update({
+  id: '/ativos',
+  path: '/ativos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BacklogRoute = BacklogRouteImport.update({
@@ -241,6 +247,7 @@ export interface FileRoutesByFullPath {
   '/afiliado': typeof AfiliadoRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
+  '/ativos': typeof AtivosRoute
   '/backlog': typeof BacklogRoute
   '/catalogo': typeof CatalogoRoute
   '/chamados': typeof ChamadosRoute
@@ -280,6 +287,7 @@ export interface FileRoutesByTo {
   '/afiliado': typeof AfiliadoRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
+  '/ativos': typeof AtivosRoute
   '/backlog': typeof BacklogRoute
   '/catalogo': typeof CatalogoRoute
   '/chamados': typeof ChamadosRoute
@@ -320,6 +328,7 @@ export interface FileRoutesById {
   '/afiliado': typeof AfiliadoRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
+  '/ativos': typeof AtivosRoute
   '/backlog': typeof BacklogRoute
   '/catalogo': typeof CatalogoRoute
   '/chamados': typeof ChamadosRoute
@@ -361,6 +370,7 @@ export interface FileRouteTypes {
     | '/afiliado'
     | '/assinatura'
     | '/assistente'
+    | '/ativos'
     | '/backlog'
     | '/catalogo'
     | '/chamados'
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/afiliado'
     | '/assinatura'
     | '/assistente'
+    | '/ativos'
     | '/backlog'
     | '/catalogo'
     | '/chamados'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/afiliado'
     | '/assinatura'
     | '/assistente'
+    | '/ativos'
     | '/backlog'
     | '/catalogo'
     | '/chamados'
@@ -479,6 +491,7 @@ export interface RootRouteChildren {
   AfiliadoRoute: typeof AfiliadoRoute
   AssinaturaRoute: typeof AssinaturaRoute
   AssistenteRoute: typeof AssistenteRoute
+  AtivosRoute: typeof AtivosRoute
   BacklogRoute: typeof BacklogRoute
   CatalogoRoute: typeof CatalogoRoute
   ChamadosRoute: typeof ChamadosRoute
@@ -542,6 +555,13 @@ declare module '@tanstack/react-router' {
       path: '/assistente'
       fullPath: '/assistente'
       preLoaderRoute: typeof AssistenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ativos': {
+      id: '/ativos'
+      path: '/ativos'
+      fullPath: '/ativos'
+      preLoaderRoute: typeof AtivosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/backlog': {
@@ -783,6 +803,7 @@ const rootRouteChildren: RootRouteChildren = {
   AfiliadoRoute: AfiliadoRoute,
   AssinaturaRoute: AssinaturaRoute,
   AssistenteRoute: AssistenteRoute,
+  AtivosRoute: AtivosRoute,
   BacklogRoute: BacklogRoute,
   CatalogoRoute: CatalogoRoute,
   ChamadosRoute: ChamadosRoute,
