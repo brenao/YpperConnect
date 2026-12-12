@@ -27,6 +27,7 @@ import { Route as MatrizRouteImport } from './routes/matriz'
 import { Route as MudancasRouteImport } from './routes/mudancas'
 import { Route as ParalisadosRouteImport } from './routes/paralisados'
 import { Route as PermissoesRouteImport } from './routes/permissoes'
+import { Route as ProblemasRouteImport } from './routes/problemas'
 import { Route as ProjetosRouteImport } from './routes/projetos'
 import { Route as RecursosRouteImport } from './routes/recursos'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
@@ -134,6 +135,11 @@ const ParalisadosRoute = ParalisadosRouteImport.update({
 const PermissoesRoute = PermissoesRouteImport.update({
   id: '/permissoes',
   path: '/permissoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProblemasRoute = ProblemasRouteImport.update({
+  id: '/problemas',
+  path: '/problemas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProjetosRoute = ProjetosRouteImport.update({
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
+  '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
+  '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
+  '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
@@ -366,6 +375,7 @@ export interface FileRouteTypes {
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
+    | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/administracao/calendario'
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
+    | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/administracao/calendario'
@@ -442,6 +453,7 @@ export interface FileRouteTypes {
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
+    | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/administracao/calendario'
@@ -481,6 +493,7 @@ export interface RootRouteChildren {
   MudancasRoute: typeof MudancasRoute
   ParalisadosRoute: typeof ParalisadosRoute
   PermissoesRoute: typeof PermissoesRoute
+  ProblemasRoute: typeof ProblemasRoute
   ProjetosRoute: typeof ProjetosRoute
   RecursosRoute: typeof RecursosRoute
   AdministracaoCalendarioRoute: typeof AdministracaoCalendarioRoute
@@ -627,6 +640,13 @@ declare module '@tanstack/react-router' {
       path: '/permissoes'
       fullPath: '/permissoes'
       preLoaderRoute: typeof PermissoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/problemas': {
+      id: '/problemas'
+      path: '/problemas'
+      fullPath: '/problemas'
+      preLoaderRoute: typeof ProblemasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/projetos': {
@@ -777,6 +797,7 @@ const rootRouteChildren: RootRouteChildren = {
   MudancasRoute: MudancasRoute,
   ParalisadosRoute: ParalisadosRoute,
   PermissoesRoute: PermissoesRoute,
+  ProblemasRoute: ProblemasRoute,
   ProjetosRoute: ProjetosRoute,
   RecursosRoute: RecursosRoute,
   AdministracaoCalendarioRoute: AdministracaoCalendarioRoute,

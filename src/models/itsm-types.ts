@@ -314,6 +314,12 @@ export const APP_MODULES: AppModule[] = [
     grupo: "Operação",
   },
   {
+    key: "/problemas",
+    label: "Problemas",
+    descricao: "Causa raiz, erros conhecidos e solução definitiva de incidentes recorrentes.",
+    grupo: "Operação",
+  },
+  {
     key: "/catalogo",
     label: "Catálogo de serviços",
     descricao: "Serviços de TI publicados.",

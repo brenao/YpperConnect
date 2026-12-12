@@ -88,12 +88,27 @@ function BotaoPortalExterno() {
  * antecipado antes deles mudaria a quantidade de hooks entre um
  * ambiente e outro.
  */
-export function NewTicketDialog() {
-  if (URL_PORTAL_CHAMADOS !== "") return <BotaoPortalExterno />;
-  return <DialogoNovoChamado />;
+export function NewTicketDialog({
+  tipoInicial,
+  rotulo,
+}: {
+  /** Tipo já escolhido ao abrir (ex.: "problema" na tela de Problemas). */
+  tipoInicial?: RecordType;
+  /** Texto do botão. */
+  rotulo?: string;
+} = {}) {
+  // Problema é registro interno da TI: nunca vai para o portal externo.
+  if (URL_PORTAL_CHAMADOS !== "" && tipoInicial === undefined) return <BotaoPortalExterno />;
+  return <DialogoNovoChamado tipoInicial={tipoInicial} rotulo={rotulo} />;
 }
 
-function DialogoNovoChamado() {
+function DialogoNovoChamado({
+  tipoInicial,
+  rotulo,
+}: {
+  tipoInicial?: RecordType | undefined;
+  rotulo?: string | undefined;
+}) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
 
@@ -115,7 +130,7 @@ function DialogoNovoChamado() {
 
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [tipo, setTipo] = useState<RecordType>("incidente");
+  const [tipo, setTipo] = useState<RecordType>(tipoInicial ?? "incidente");
   const [servicoId, setServicoId] = useState<string>(SEM_SELECAO);
   const [sistemaId, setSistemaId] = useState<string>(SEM_SELECAO);
   const [impacto, setImpacto] = useState<Impact>("medio");
@@ -129,6 +144,7 @@ function DialogoNovoChamado() {
     mutationFn: (v: NovoChamadoInput) => criarChamadoFn({ data: v }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["chamados"] });
+      qc.invalidateQueries({ queryKey: ["problemas"] });
       toast.success(`${r.codigo} registrado`, {
         description: `Classificado como ${PRIORITY_LABEL[prioridade]}`,
       });
@@ -193,7 +209,7 @@ function DialogoNovoChamado() {
       <DialogTrigger asChild>
         <Button size="sm" className="gap-2">
           <Plus className="size-4" />
-          Abrir chamado
+          {rotulo ?? "Abrir chamado"}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">

@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Sparkles, Server, Filter, X, Loader2, History } from "lucide-react";
+import { Search, SearchCode, Sparkles, Server, Filter, X, Loader2, History } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
 import { PriorityBadge, SlaPill, StatusBadge, TypeBadge } from "@/views/badges";
@@ -48,6 +48,8 @@ import {
   listarAtendentesFn,
 } from "@/services/cadastros.functions";
 import { cn } from "@/lib/utils";
+import { FASE_PROBLEMA_LABEL, type FaseProblema } from "@/models/problemas";
+import { resumoProblemaFn } from "@/services/problemas.functions";
 
 const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
 
@@ -88,6 +90,11 @@ const CAMPO_LABEL: Record<string, string> = {
   servicoId: "Serviço",
   sistemaId: "Sistema",
   problemaVinculadoId: "Problema vinculado",
+  causaRaiz: "Causa raiz",
+  solucaoContorno: "Solução de contorno",
+  solucaoDefinitiva: "Solução definitiva",
+  faseProblema: "Fase do problema",
+  artigoErroConhecido: "Erro conhecido publicado na base",
   descricaoEncerramento: "Descrição de encerramento",
   // A atribuição automática na abertura é gravada com o nome da coluna.
   responsavel_id: "Responsável",
@@ -297,16 +304,26 @@ function Chamados() {
   // Recorrência: 3+ incidentes no mesmo sistema/serviço sugerem abertura de Problema.
   const sugestoesProblema = useMemo(() => {
     const porChave = new Map<string, Chamado[]>();
+    const encerrado = (c: Chamado) => c.status === "resolvido" || c.status === "fechado";
     chamados
-      .filter((c) => c.tipo === "incidente")
+      .filter((c) => c.tipo === "incidente" && !c.problemaVinculadoId && !encerrado(c))
       .forEach((c) => {
         const chave = c.sistemaNome || c.servicoNome || "Sem sistema";
         porChave.set(chave, [...(porChave.get(chave) ?? []), c]);
       });
     return [...porChave.entries()]
       .filter(([chave, lista]) => {
+        // Já existe problema em aberto para o mesmo sistema (ou serviço)?
+        const base = lista[0]!;
         const jaExiste = chamados.some(
-          (c) => c.tipo === "problema" && c.titulo.toLowerCase().includes(chave.toLowerCase()),
+          (c) =>
+            c.tipo === "problema" &&
+            !encerrado(c) &&
+            (base.sistemaId
+              ? c.sistemaId === base.sistemaId
+              : base.servicoId
+                ? c.servicoId === base.servicoId
+                : c.titulo.toLowerCase().includes(chave.toLowerCase())),
         );
         return lista.length >= 3 && !jaExiste;
       })
@@ -334,6 +351,7 @@ function Chamados() {
       }
 
       qc.invalidateQueries({ queryKey: ["chamados"] });
+      qc.invalidateQueries({ queryKey: ["problemas"] });
       toast.success(`Problema ${p.codigo} criado`, {
         description: "Incidentes recorrentes vinculados para análise de causa raiz.",
       });
@@ -387,7 +405,14 @@ function Chamados() {
     if (campo === "status") return STATUS_LABEL[valor as TicketStatus] ?? valor;
     if (campo === "prioridade") return PRIORITY_LABEL[valor as Priority] ?? valor;
     if (campo.endsWith("Id")) return nomePorId.get(valor) ?? valor;
-    if (campo === "descricaoEncerramento") {
+    if (campo === "faseProblema") return FASE_PROBLEMA_LABEL[valor as FaseProblema] ?? valor;
+    if (campo === "artigoErroConhecido") return "publicado";
+    if (
+      campo === "descricaoEncerramento" ||
+      campo === "causaRaiz" ||
+      campo === "solucaoContorno" ||
+      campo === "solucaoDefinitiva"
+    ) {
       return valor.length > 60 ? `${valor.slice(0, 60)}...` : valor;
     }
     return valor;
@@ -783,12 +808,18 @@ function Chamados() {
                 <SlaPanel ticket={paraTicket(atual)} />
 
                 {atual.problemaVinculadoId ? (
-                  <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
-                    <p className="flex items-center gap-2 text-xs font-medium text-warning">
-                      <Sparkles className="size-3.5" /> Correlação identificada
-                    </p>
-                    <p className="mt-1">Vinculado a um Problema para análise de causa raiz.</p>
-                  </div>
+                  <QuadroProblema problemaId={atual.problemaVinculadoId} />
+                ) : null}
+
+                {atual.tipo === "problema" ? (
+                  <Link
+                    to="/problemas"
+                    search={{ id: atual.id }}
+                    className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm text-primary hover:underline"
+                  >
+                    <SearchCode className="size-4" /> Abrir na gestão de problemas (causa raiz, erro
+                    conhecido e incidentes ligados)
+                  </Link>
                 ) : null}
 
                 {atual.descricaoEncerramento ? (
@@ -1007,5 +1038,45 @@ function Chamados() {
         </SheetContent>
       </Sheet>
     </AppShell>
+  );
+}
+
+/**
+ * O que o incidente mostra do problema ao qual está ligado: a fase e,
+ * quando já é erro conhecido, a solução de contorno — é ela que o
+ * analista aplica enquanto a solução definitiva não sai.
+ */
+function QuadroProblema({ problemaId }: { problemaId: string }) {
+  const q = useQuery({
+    queryKey: ["problemas", "resumo", problemaId],
+    queryFn: () => resumoProblemaFn({ data: { id: problemaId } }),
+  });
+  const p = q.data;
+  return (
+    <div className="space-y-1.5 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+      <p className="flex items-center gap-2 text-xs font-medium text-warning">
+        <Sparkles className="size-3.5" /> Ligado a um problema
+      </p>
+      {p ? (
+        <>
+          <Link to="/problemas" search={{ id: p.id }} className="block hover:underline">
+            <span className="font-mono text-xs text-muted-foreground">{p.codigo}</span> {p.titulo}
+            <span className="text-xs text-muted-foreground"> · {FASE_PROBLEMA_LABEL[p.fase]}</span>
+          </Link>
+          {p.solucaoContorno ? (
+            <div className="rounded-md border border-border bg-background/60 p-2">
+              <p className="text-[11px] font-medium text-muted-foreground">Solução de contorno</p>
+              <p className="mt-0.5 whitespace-pre-line">{p.solucaoContorno}</p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Causa raiz em investigação.</p>
+          )}
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {q.isPending ? "Carregando..." : "Vinculado a um problema para análise de causa raiz."}
+        </p>
+      )}
+    </div>
   );
 }
