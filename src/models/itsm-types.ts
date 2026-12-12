@@ -30,7 +30,7 @@ export interface Ticket {
   problemaVinculado?: string;
   /** Obrigatória ao resolver/fechar o chamado. */
   descricaoEncerramento?: string | undefined;
-  origem: "portal" | "ia" | "email" | "telefone";
+  origem: "portal" | "ia" | "email" | "telefone" | "api";
 }
 
 export interface ServiceItem {

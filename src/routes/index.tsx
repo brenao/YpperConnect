@@ -7,6 +7,7 @@ import {
   Clock,
   Loader2,
   Lock,
+  Smile,
   Sparkles,
   TrendingUp,
   Users,
@@ -27,6 +28,7 @@ import { AppShell } from "@/views/app-shell";
 import { PriorityBadge, StatusBadge, TypeBadge } from "@/views/badges";
 import { TYPE_LABEL, type Priority, type RecordType, type TicketStatus } from "@/models/itsm-types";
 import { painelFn } from "@/services/indicadores.functions";
+import { satisfacaoFn } from "@/services/integracoes.functions";
 import { minhasPermissoesFn } from "@/services/cadastros.functions";
 
 /**
@@ -294,6 +296,8 @@ function Dashboard() {
           />
         </section>
 
+        <PainelSatisfacao />
+
         <section className="grid gap-4 lg:grid-cols-3">
           <div className="panel p-5 lg:col-span-2">
             <h3 className="text-sm font-semibold">Volume de abertura nos últimos 7 dias</h3>
@@ -457,5 +461,72 @@ function Dashboard() {
         </section>
       </div>
     </AppShell>
+  );
+}
+
+/**
+ * Satisfação dos solicitantes (CSAT) nos últimos 90 dias: % de notas 4 e
+ * 5, média e as avaliações mais recentes com comentário.
+ */
+function PainelSatisfacao() {
+  const q = useQuery({
+    queryKey: ["satisfacao", 90],
+    queryFn: () => satisfacaoFn({ data: { dias: 90 } }),
+  });
+  const d = q.data;
+  if (!d) return null;
+  const maior = Math.max(1, ...d.distribuicao.map((x) => x.total));
+  return (
+    <section className="panel grid gap-5 p-5 lg:grid-cols-3">
+      <div>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Smile className="size-4" /> Satisfação dos solicitantes
+        </h3>
+        <p className="text-xs text-muted-foreground">Últimos {d.dias} dias</p>
+        {d.total === 0 ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            Nenhuma avaliação ainda. O pedido de avaliação vai no e-mail de chamado resolvido.
+          </p>
+        ) : (
+          <div className="mt-3 flex items-end gap-6">
+            <div>
+              <p className="font-mono text-3xl font-semibold">{d.csat}%</p>
+              <p className="text-[11px] text-muted-foreground">satisfeitos (notas 4 e 5)</p>
+            </div>
+            <div>
+              <p className="font-mono text-xl">{d.media?.toLocaleString("pt-BR")}</p>
+              <p className="text-[11px] text-muted-foreground">média de {d.total} avaliação(ões)</p>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="space-y-1.5">
+        {[...d.distribuicao].reverse().map((x) => (
+          <div key={x.nota} className="flex items-center gap-2 text-xs">
+            <span className="w-14 text-muted-foreground">{x.nota} ★</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${(x.total / maior) * 100}%` }}
+              />
+            </div>
+            <span className="w-6 text-right font-mono">{x.total}</span>
+          </div>
+        ))}
+      </div>
+      <ul className="space-y-2 text-xs">
+        {d.recentes
+          .filter((r) => r.comentario)
+          .slice(0, 3)
+          .map((r) => (
+            <li key={r.chamadoId} className="rounded-md border border-border/60 p-2">
+              <p className="text-muted-foreground">
+                <span className="font-mono">{r.codigo}</span> · {r.nota} ★
+              </p>
+              <p className="mt-0.5 line-clamp-2">“{r.comentario}”</p>
+            </li>
+          ))}
+      </ul>
+    </section>
   );
 }

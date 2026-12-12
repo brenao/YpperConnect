@@ -23,6 +23,8 @@ const ROTAS_PUBLICAS = [
   "/auth/callback",
   "/contratar",
   "/esqueci-senha",
+  // Avaliação do atendimento pelo link do e-mail: a assinatura do link é a credencial.
+  "/avaliar",
 ];
 /** Prefixos públicos (com parâmetro). */
 const PREFIXOS_PUBLICOS = ["/indicacao/"];

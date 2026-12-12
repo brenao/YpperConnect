@@ -14,6 +14,7 @@ import { Route as AfiliadoRouteImport } from './routes/afiliado'
 import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AssistenteRouteImport } from './routes/assistente'
 import { Route as AtivosRouteImport } from './routes/ativos'
+import { Route as AvaliarRouteImport } from './routes/avaliar'
 import { Route as BacklogRouteImport } from './routes/backlog'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as ChamadosRouteImport } from './routes/chamados'
@@ -35,6 +36,7 @@ import { Route as AdministracaoIndexRouteImport } from './routes/administracao.i
 import { Route as AdministracaoCalendarioRouteImport } from './routes/administracao.calendario'
 import { Route as AdministracaoDepartamentosRouteImport } from './routes/administracao.departamentos'
 import { Route as AdministracaoFornecedoresRouteImport } from './routes/administracao.fornecedores'
+import { Route as AdministracaoIntegracoesRouteImport } from './routes/administracao.integracoes'
 import { Route as AdministracaoNotificacoesRouteImport } from './routes/administracao.notificacoes'
 import { Route as AdministracaoSistemasRouteImport } from './routes/administracao.sistemas'
 import { Route as AdministracaoUsuariosRouteImport } from './routes/administracao.usuarios'
@@ -46,6 +48,7 @@ import { Route as IndicacaoCodigoRouteImport } from './routes/indicacao.$codigo'
 import { Route as PlataformaComercialRouteImport } from './routes/plataforma.comercial'
 import { Route as PlataformaEmpresasRouteImport } from './routes/plataforma.empresas'
 import { Route as ProjetosProjectIdRouteImport } from './routes/projetos_.$projectId'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiWebhooksAsaasRouteImport } from './routes/api/webhooks/asaas'
 
 const IndexRoute = IndexRouteImport.update({
@@ -71,6 +74,11 @@ const AssistenteRoute = AssistenteRouteImport.update({
 const AtivosRoute = AtivosRouteImport.update({
   id: '/ativos',
   path: '/ativos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AvaliarRoute = AvaliarRouteImport.update({
+  id: '/avaliar',
+  path: '/avaliar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BacklogRoute = BacklogRouteImport.update({
@@ -180,6 +188,12 @@ const AdministracaoFornecedoresRoute =
     path: '/administracao/fornecedores',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdministracaoIntegracoesRoute =
+  AdministracaoIntegracoesRouteImport.update({
+    id: '/administracao/integracoes',
+    path: '/administracao/integracoes',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdministracaoNotificacoesRoute =
   AdministracaoNotificacoesRouteImport.update({
     id: '/administracao/notificacoes',
@@ -236,6 +250,11 @@ const ProjetosProjectIdRoute = ProjetosProjectIdRouteImport.update({
   path: '/projetos/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksAsaasRoute = ApiWebhooksAsaasRouteImport.update({
   id: '/api/webhooks/asaas',
   path: '/api/webhooks/asaas',
@@ -248,6 +267,7 @@ export interface FileRoutesByFullPath {
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
   '/ativos': typeof AtivosRoute
+  '/avaliar': typeof AvaliarRoute
   '/backlog': typeof BacklogRoute
   '/catalogo': typeof CatalogoRoute
   '/chamados': typeof ChamadosRoute
@@ -268,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
+  '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
@@ -280,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/webhooks/asaas': typeof ApiWebhooksAsaasRoute
 }
 export interface FileRoutesByTo {
@@ -288,6 +310,7 @@ export interface FileRoutesByTo {
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
   '/ativos': typeof AtivosRoute
+  '/avaliar': typeof AvaliarRoute
   '/backlog': typeof BacklogRoute
   '/catalogo': typeof CatalogoRoute
   '/chamados': typeof ChamadosRoute
@@ -308,6 +331,7 @@ export interface FileRoutesByTo {
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
+  '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
@@ -320,6 +344,7 @@ export interface FileRoutesByTo {
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao': typeof AdministracaoIndexRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/webhooks/asaas': typeof ApiWebhooksAsaasRoute
 }
 export interface FileRoutesById {
@@ -329,6 +354,7 @@ export interface FileRoutesById {
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
   '/ativos': typeof AtivosRoute
+  '/avaliar': typeof AvaliarRoute
   '/backlog': typeof BacklogRoute
   '/catalogo': typeof CatalogoRoute
   '/chamados': typeof ChamadosRoute
@@ -349,6 +375,7 @@ export interface FileRoutesById {
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
+  '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
@@ -361,6 +388,7 @@ export interface FileRoutesById {
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
   '/projetos_/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/api/webhooks/asaas': typeof ApiWebhooksAsaasRoute
 }
 export interface FileRouteTypes {
@@ -371,6 +399,7 @@ export interface FileRouteTypes {
     | '/assinatura'
     | '/assistente'
     | '/ativos'
+    | '/avaliar'
     | '/backlog'
     | '/catalogo'
     | '/chamados'
@@ -391,6 +420,7 @@ export interface FileRouteTypes {
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
+    | '/administracao/integracoes'
     | '/administracao/notificacoes'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
@@ -403,6 +433,7 @@ export interface FileRouteTypes {
     | '/plataforma/empresas'
     | '/projetos/$projectId'
     | '/administracao/'
+    | '/api/v1/$'
     | '/api/webhooks/asaas'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -411,6 +442,7 @@ export interface FileRouteTypes {
     | '/assinatura'
     | '/assistente'
     | '/ativos'
+    | '/avaliar'
     | '/backlog'
     | '/catalogo'
     | '/chamados'
@@ -431,6 +463,7 @@ export interface FileRouteTypes {
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
+    | '/administracao/integracoes'
     | '/administracao/notificacoes'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
@@ -443,6 +476,7 @@ export interface FileRouteTypes {
     | '/plataforma/empresas'
     | '/projetos/$projectId'
     | '/administracao'
+    | '/api/v1/$'
     | '/api/webhooks/asaas'
   id:
     | '__root__'
@@ -451,6 +485,7 @@ export interface FileRouteTypes {
     | '/assinatura'
     | '/assistente'
     | '/ativos'
+    | '/avaliar'
     | '/backlog'
     | '/catalogo'
     | '/chamados'
@@ -471,6 +506,7 @@ export interface FileRouteTypes {
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
+    | '/administracao/integracoes'
     | '/administracao/notificacoes'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
@@ -483,6 +519,7 @@ export interface FileRouteTypes {
     | '/plataforma/empresas'
     | '/projetos_/$projectId'
     | '/administracao/'
+    | '/api/v1/$'
     | '/api/webhooks/asaas'
   fileRoutesById: FileRoutesById
 }
@@ -492,6 +529,7 @@ export interface RootRouteChildren {
   AssinaturaRoute: typeof AssinaturaRoute
   AssistenteRoute: typeof AssistenteRoute
   AtivosRoute: typeof AtivosRoute
+  AvaliarRoute: typeof AvaliarRoute
   BacklogRoute: typeof BacklogRoute
   CatalogoRoute: typeof CatalogoRoute
   ChamadosRoute: typeof ChamadosRoute
@@ -512,6 +550,7 @@ export interface RootRouteChildren {
   AdministracaoCalendarioRoute: typeof AdministracaoCalendarioRoute
   AdministracaoDepartamentosRoute: typeof AdministracaoDepartamentosRoute
   AdministracaoFornecedoresRoute: typeof AdministracaoFornecedoresRoute
+  AdministracaoIntegracoesRoute: typeof AdministracaoIntegracoesRoute
   AdministracaoNotificacoesRoute: typeof AdministracaoNotificacoesRoute
   AdministracaoSistemasRoute: typeof AdministracaoSistemasRoute
   AdministracaoUsuariosRoute: typeof AdministracaoUsuariosRoute
@@ -524,6 +563,7 @@ export interface RootRouteChildren {
   PlataformaEmpresasRoute: typeof PlataformaEmpresasRoute
   ProjetosProjectIdRoute: typeof ProjetosProjectIdRoute
   AdministracaoIndexRoute: typeof AdministracaoIndexRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiWebhooksAsaasRoute: typeof ApiWebhooksAsaasRoute
 }
 
@@ -562,6 +602,13 @@ declare module '@tanstack/react-router' {
       path: '/ativos'
       fullPath: '/ativos'
       preLoaderRoute: typeof AtivosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/avaliar': {
+      id: '/avaliar'
+      path: '/avaliar'
+      fullPath: '/avaliar'
+      preLoaderRoute: typeof AvaliarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/backlog': {
@@ -711,6 +758,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdministracaoFornecedoresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/administracao/integracoes': {
+      id: '/administracao/integracoes'
+      path: '/administracao/integracoes'
+      fullPath: '/administracao/integracoes'
+      preLoaderRoute: typeof AdministracaoIntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/administracao/notificacoes': {
       id: '/administracao/notificacoes'
       path: '/administracao/notificacoes'
@@ -788,6 +842,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjetosProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/asaas': {
       id: '/api/webhooks/asaas'
       path: '/api/webhooks/asaas'
@@ -804,6 +865,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssinaturaRoute: AssinaturaRoute,
   AssistenteRoute: AssistenteRoute,
   AtivosRoute: AtivosRoute,
+  AvaliarRoute: AvaliarRoute,
   BacklogRoute: BacklogRoute,
   CatalogoRoute: CatalogoRoute,
   ChamadosRoute: ChamadosRoute,
@@ -824,6 +886,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministracaoCalendarioRoute: AdministracaoCalendarioRoute,
   AdministracaoDepartamentosRoute: AdministracaoDepartamentosRoute,
   AdministracaoFornecedoresRoute: AdministracaoFornecedoresRoute,
+  AdministracaoIntegracoesRoute: AdministracaoIntegracoesRoute,
   AdministracaoNotificacoesRoute: AdministracaoNotificacoesRoute,
   AdministracaoSistemasRoute: AdministracaoSistemasRoute,
   AdministracaoUsuariosRoute: AdministracaoUsuariosRoute,
@@ -836,6 +899,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlataformaEmpresasRoute: PlataformaEmpresasRoute,
   ProjetosProjectIdRoute: ProjetosProjectIdRoute,
   AdministracaoIndexRoute: AdministracaoIndexRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   ApiWebhooksAsaasRoute: ApiWebhooksAsaasRoute,
 }
 export const routeTree = rootRouteImport

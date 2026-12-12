@@ -6,6 +6,7 @@ import {
   GitPullRequestArrow,
   SearchCode,
   HardDrive,
+  Plug,
   BookOpen,
   Boxes,
   GanttChartSquare,
@@ -138,6 +139,12 @@ const navAdministracao = [
     to: "/administracao/notificacoes",
     label: "Notificações",
     icon: Mail,
+    modulo: "/administracao",
+  },
+  {
+    to: "/administracao/integracoes",
+    label: "Integrações",
+    icon: Plug,
     modulo: "/administracao",
   },
 ] as const;

@@ -24,6 +24,7 @@ import { PainelCalendario } from "@/views/calendario-admin";
 import { PainelFornecedores } from "@/views/fornecedores-admin";
 import { PainelDepartamentos } from "@/views/departamentos-admin";
 import { PainelTeams } from "@/views/teams-admin";
+import { PainelIntegracoes } from "@/views/integracoes-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1453,6 +1454,17 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
           {/* ---------------------------------------------- fornecedores */}
           <TabsContent value="fornecedores" className="mt-4">
             <PainelFornecedores isAdmin={isAdmin} />
+          </TabsContent>
+
+          {/* ----------------------------------------------- integrações */}
+          <TabsContent value="integracoes" className="mt-4">
+            {isAdmin ? (
+              <PainelIntegracoes />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Só administradores gerenciam chaves de API e webhooks.
+              </p>
+            )}
           </TabsContent>
 
           {/* ----------------------------------------------- notificações */}

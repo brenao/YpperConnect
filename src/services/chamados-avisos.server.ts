@@ -26,6 +26,29 @@ import type { TipoNotificacao } from "@/repositories/notificacoes.repo";
 
 export type EventoChamado = "aberto" | "atribuido" | "atividade" | "resolvido" | "reaberto";
 
+/** Evento de webhook correspondente a cada aviso do chamado. */
+const EVENTO_WEBHOOK = {
+  aberto: "chamado.criado",
+  atribuido: "chamado.atualizado",
+  atividade: "chamado.atualizado",
+  resolvido: "chamado.resolvido",
+  reaberto: "chamado.atualizado",
+} as const;
+
+/** Com sessão, pelo RLS; sem sessão (API), pela chave de serviço filtrada pela empresa. */
+async function carregarChamado(id: string, tenantDoServico?: string): Promise<Chamado | null> {
+  const repo = await import("@/repositories/chamados.repo");
+  if (!tenantDoServico) return repo.buscarChamado(id);
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const { data } = await getSupabaseAdmin()
+    .from("chamados_v")
+    .select("*")
+    .eq("tenant_id", tenantDoServico)
+    .eq("id", id)
+    .maybeSingle();
+  return data ? repo.paraChamado(data) : null;
+}
+
 interface Mensagem {
   para: string[];
   tipo: TipoNotificacao;
@@ -36,13 +59,17 @@ interface Mensagem {
 const RODAPE = "\n\n—\nBeagleOne · mensagem automática, não responda este e-mail.";
 
 /** Responsável do chamado; sem responsável, os membros ativos da equipe. */
-async function atendimento(c: Chamado): Promise<string[]> {
+async function atendimento(c: Chamado, tenantDoServico?: string): Promise<string[]> {
   if (c.responsavelId) return [c.responsavelId];
   if (!c.equipeId) return [];
-  const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
-  const { getUsuarioAtual } = await import("@/services/current-user.server");
-  const { tenantId } = await getUsuarioAtual();
-  const { data } = await getSupabaseServerClient()
+  // Sem sessão (API): chave de serviço, sempre filtrada pela empresa.
+  const sb = tenantDoServico
+    ? (await import("@/integrations/supabase/admin.server")).getSupabaseAdmin()
+    : (await import("@/integrations/supabase/server")).getSupabaseServerClient();
+  const tenantId =
+    tenantDoServico ??
+    (await (await import("@/services/current-user.server")).getUsuarioAtual()).tenantId;
+  const { data } = await sb
     .from("tenant_membros")
     .select("usuario_id")
     .eq("tenant_id", tenantId)
@@ -154,19 +181,24 @@ export async function avisarChamado(
   chamadoId: string,
   autorId: string,
   extra: { texto?: string | undefined; autorNome?: string | undefined } = {},
+  /** Empresa do chamado quando não há sessão de navegador (API). */
+  tenantDoServico?: string,
 ): Promise<void> {
   let teams: Promise<void> | undefined;
+  // Webhooks dos sistemas do cliente: não dependem de sessão nem dos
+  // e-mails, e nunca lançam erro.
+  const { dispararWebhookChamado } = await import("@/services/webhooks.server");
+  const webhooks = dispararWebhookChamado(chamadoId, EVENTO_WEBHOOK[evento]);
   try {
-    const { buscarChamado } = await import("@/repositories/chamados.repo");
-    const c = await buscarChamado(chamadoId);
+    const c = await carregarChamado(chamadoId, tenantDoServico);
     if (!c) return;
 
     // Teams: canal geral e canal da equipe. Corre junto com os e-mails e
     // não depende deles (nunca lança erro).
     const { avisarTeams } = await import("@/services/teams.server");
-    teams = avisarTeams(evento, c, extra);
+    teams = avisarTeams(evento, c, extra, tenantDoServico);
 
-    const equipe = await atendimento(c);
+    const equipe = await atendimento(c, tenantDoServico);
     const lista = mensagens(evento, c, equipe, extra)
       .map((m) => ({ ...m, para: [...new Set(m.para)].filter((id) => id && id !== autorId) }))
       .filter((m) => m.para.length > 0);
@@ -188,6 +220,15 @@ export async function avisarChamado(
     const link = `${urlDoApp()}/chamados?id=${encodeURIComponent(c.id)}`;
     const comLink = (corpo: string) => corpo.replace(RODAPE, `\n\n${link}${RODAPE}`);
 
+    // Chamado resolvido: o solicitante avalia o atendimento pelo link,
+    // sem precisar entrar no sistema.
+    const { linkAvaliacao } = await import("@/services/avaliacao.server");
+    const comAvaliacao = (corpo: string) =>
+      corpo.replace(
+        RODAPE,
+        `\n\nComo foi o atendimento? Avalie em um clique:\n${linkAvaliacao(c.id, c.solicitanteId)}${RODAPE}`,
+      );
+
     const { enfileirar } = await import("@/repositories/notificacoes.repo");
     for (const m of lista) {
       for (const id of m.para) {
@@ -198,7 +239,11 @@ export async function avisarChamado(
           destinatarioId: id,
           destinatarioEmail: email,
           assunto: m.assunto,
-          corpo: comLink(m.corpo),
+          corpo: comLink(
+            m.tipo === "chamado_resolvido" && id === c.solicitanteId
+              ? comAvaliacao(m.corpo)
+              : m.corpo,
+          ),
           referenciaTipo: "chamado",
           referenciaId: c.id,
         });
@@ -213,5 +258,6 @@ export async function avisarChamado(
   } finally {
     // Os "return" acima (ninguém para avisar por e-mail) também esperam o Teams.
     await teams;
+    await webhooks;
   }
 }

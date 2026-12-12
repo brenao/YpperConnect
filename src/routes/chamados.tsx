@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { FASE_PROBLEMA_LABEL, type FaseProblema } from "@/models/problemas";
 import { resumoProblemaFn } from "@/services/problemas.functions";
 import { AtivosVinculados } from "@/views/ativos-vinculados";
+import { AvaliacaoChamado } from "@/views/avaliacao-chamado";
 
 const PRIORITY_ORDER: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
 
@@ -588,7 +589,7 @@ function Chamados() {
                 <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
                   <label className="text-xs font-medium text-muted-foreground">Origem</label>
                   <div className="flex flex-wrap gap-2">
-                    {(["todos", "portal", "ia", "email", "telefone"] as const).map((o) => (
+                    {(["todos", "portal", "ia", "email", "telefone", "api"] as const).map((o) => (
                       <button
                         key={o}
                         onClick={() => setFiltroOrigem(o)}
@@ -836,6 +837,17 @@ function Chamados() {
                     <p className="text-xs font-medium text-success">Descrição de encerramento</p>
                     <p className="mt-1">{atual.descricaoEncerramento}</p>
                   </div>
+                ) : null}
+
+                {/* Avaliação do atendimento (CSAT): o solicitante avalia o
+                    chamado resolvido ou fechado; a TI vê a nota. */}
+                {atual.status === "resolvido" || atual.status === "fechado" ? (
+                  <AvaliacaoChamado
+                    key={atual.id}
+                    chamadoId={atual.id}
+                    souSolicitante={usuario.data?.id === atual.solicitanteId}
+                    podeAvaliar
+                  />
                 ) : null}
 
                 {/* Encerramento: a TI resolve, quem fecha é o solicitante. Sem

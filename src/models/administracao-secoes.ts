@@ -6,7 +6,13 @@
  * texto divergiriam na primeira mudança.
  */
 export type SecaoAdministracao =
-  "usuarios" | "departamentos" | "sistemas" | "calendario" | "fornecedores" | "notificacoes";
+  | "usuarios"
+  | "departamentos"
+  | "sistemas"
+  | "calendario"
+  | "fornecedores"
+  | "notificacoes"
+  | "integracoes";
 
 export const SECOES_ADMINISTRACAO: Record<
   SecaoAdministracao,
@@ -35,5 +41,9 @@ export const SECOES_ADMINISTRACAO: Record<
   notificacoes: {
     titulo: "Notificações",
     subtitulo: "Avisos no Teams, fila de e-mails, rotinas agendadas e servidor de envio",
+  },
+  integracoes: {
+    titulo: "Integrações",
+    subtitulo: "Chaves de API e webhooks para ligar o BeagleOne a outros sistemas",
   },
 };

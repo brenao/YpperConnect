@@ -203,10 +203,13 @@ export async function avisarTeams(
   evento: EventoTeams,
   c: Chamado,
   extra: { texto?: string | undefined; autorNome?: string | undefined } = {},
+  /** Empresa do chamado, quando não há sessão (API). */
+  tenantDoServico?: string,
 ): Promise<void> {
   try {
-    const { getUsuarioAtual } = await import("@/services/current-user.server");
-    const { tenantId } = await getUsuarioAtual();
+    const tenantId =
+      tenantDoServico ??
+      (await (await import("@/services/current-user.server")).getUsuarioAtual()).tenantId;
 
     // O link é segredo do administrador: lido com a chave de serviço,
     // sempre filtrado pela empresa do chamado.

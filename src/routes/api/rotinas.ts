@@ -37,6 +37,9 @@ async function executar(): Promise<Response> {
   const { gerarAvisosAtivos } = await import("@/services/ativos-avisos.server");
   const ativos = await gerarAvisosAtivos();
   const fila = await processarFila();
+  // Webhooks que falharam: nova tentativa (até 5).
+  const { reenviarWebhooksPendentes } = await import("@/services/webhooks.server");
+  const webhooks = await reenviarWebhooksPendentes();
   // Fim do desconto do cupom, fim do split e carteiras novas de afiliado.
   const gateway = await sincronizarGateway();
   // Cancelamentos agendados: encerra no dia seguinte ao último dia de acesso.
@@ -48,6 +51,7 @@ async function executar(): Promise<Response> {
     lembretes,
     ativos,
     fila,
+    webhooks,
     gateway,
     assinaturasEncerradas: encerradas.data ?? 0,
   });

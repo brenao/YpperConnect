@@ -54,6 +54,7 @@ function rotuloDoBotao(url: string): string {
   if (url.includes("/mudancas")) return "Abrir a mudança";
   if (url.includes("/problemas")) return "Abrir o problema";
   if (url.includes("/ativos")) return "Abrir o ativo";
+  if (url.includes("/avaliar")) return "Avaliar o atendimento";
   if (url.includes("/projetos")) return "Abrir o projeto";
   return "Abrir no BeagleOne";
 }

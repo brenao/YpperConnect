@@ -33,6 +33,15 @@ export async function avisarMudanca(
   autorId: string,
   comentario?: string | null,
 ): Promise<void> {
+  // Webhooks dos sistemas do cliente (nunca lançam erro).
+  if (evento === "aprovada" || evento === "rejeitada") {
+    const { dispararWebhookMudanca } = await import("@/services/webhooks.server");
+    await dispararWebhookMudanca(
+      m.id,
+      evento === "aprovada" ? "mudanca.aprovada" : "mudanca.rejeitada",
+      comentario,
+    );
+  }
   try {
     const { urlDoApp } = await import("@/repositories/usuarios.repo");
     const link = `${urlDoApp()}/mudancas?id=${encodeURIComponent(m.id)}`;

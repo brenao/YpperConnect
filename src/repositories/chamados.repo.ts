@@ -6,7 +6,7 @@ import { PREFIXO_TIPO } from "@/models/chamado-codigo";
 import { ErroDominio } from "./tipos";
 import type { ContextoUsuario } from "@/services/current-user.server";
 
-export type OrigemChamado = "portal" | "ia" | "email" | "telefone";
+export type OrigemChamado = "portal" | "ia" | "email" | "telefone" | "api";
 export type TipoInteracao = "comentario" | "nota_interna" | "email";
 
 export interface Chamado {
@@ -85,7 +85,7 @@ function falha(erro: { code?: string; message: string }): never {
 const data = (v: unknown): Date | null => (v ? new Date(v as string) : null);
 
 /** Linha de `chamados_v` (snake_case do banco) no formato do legado. */
-function paraChamado(r: Record<string, unknown>): Chamado {
+export function paraChamado(r: Record<string, unknown>): Chamado {
   return {
     id: r["id"] as string,
     numero: Number(r["numero"]),
