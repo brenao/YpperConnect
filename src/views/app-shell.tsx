@@ -29,7 +29,7 @@ import {
   Network,
   ChevronDown,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
 import { cn } from "@/lib/utils";
 import { NewTicketDialog } from "./new-ticket-dialog";
@@ -333,6 +333,14 @@ export function AppShell({
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
+  // Com o menu rolável, a página atual fica à vista ao abrir a tela.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>('[data-status="active"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
+
   const usuario = useQuery({
     queryKey: ["usuario-atual"],
     queryFn: () => usuarioAtualFn(),
@@ -400,7 +408,13 @@ export function AppShell({
           <img src={logo} alt="BeagleOne" width={384} height={384} className="h-24 w-auto" />
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-1">
+        {/* O menu rola quando não cabe na tela (notebook, muitos módulos):
+            sem isso, os últimos itens da Administração e da Plataforma
+            ficavam cortados, sem como chegar até eles. */}
+        <nav
+          ref={navRef}
+          className="-mr-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-2 [scrollbar-width:thin]"
+        >
           {visibleNav.map((item) => {
             const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
             const contador = contadorDe(item.to);
