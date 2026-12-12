@@ -12,7 +12,8 @@ export type SecaoAdministracao =
   | "calendario"
   | "fornecedores"
   | "notificacoes"
-  | "integracoes";
+  | "integracoes"
+  | "seguranca";
 
 export const SECOES_ADMINISTRACAO: Record<
   SecaoAdministracao,
@@ -41,6 +42,10 @@ export const SECOES_ADMINISTRACAO: Record<
   notificacoes: {
     titulo: "Notificações",
     subtitulo: "Avisos no Teams, fila de e-mails, rotinas agendadas e servidor de envio",
+  },
+  seguranca: {
+    titulo: "Segurança",
+    subtitulo: "Verificação em duas etapas da empresa e quem já ativou",
   },
   integracoes: {
     titulo: "Integrações",

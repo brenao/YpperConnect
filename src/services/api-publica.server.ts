@@ -36,9 +36,18 @@ export function json(dados: unknown, status = 200): Response {
   });
 }
 
+/** Chamadas por minuto, por chave. */
+export const LIMITE_POR_MINUTO = 120;
+
 export function erroJson(e: unknown): Response {
-  if (e instanceof ErroApi)
-    return json({ erro: { codigo: e.codigo, mensagem: e.message } }, e.status);
+  if (e instanceof ErroApi) {
+    const r = json({ erro: { codigo: e.codigo, mensagem: e.message } }, e.status);
+    if (e.status === 429) {
+      r.headers.set("retry-after", String(60 - new Date().getSeconds()));
+      r.headers.set("x-ratelimit-limit", String(LIMITE_POR_MINUTO));
+    }
+    return r;
+  }
   const msg = e instanceof Error ? e.message : String(e);
   console.error("Erro na API pública:", msg);
   return json({ erro: { codigo: "erro_interno", mensagem: "Erro interno. Tente de novo." } }, 500);
@@ -68,6 +77,16 @@ export async function autenticar(request: Request): Promise<ContextoApi> {
       "chave_invalida",
       "Chave inválida, revogada ou sem administrador ativo.",
     );
+
+  // Limite por chave: protege a empresa (e a plataforma) de integração em laço.
+  const uso = await getSupabaseAdmin().rpc("contar_uso_api", { p_chave: k["chave_id"] as string });
+  if (!uso.error && typeof uso.data === "number" && uso.data > LIMITE_POR_MINUTO) {
+    throw new ErroApi(
+      429,
+      "limite_excedido",
+      `Limite de ${LIMITE_POR_MINUTO} chamadas por minuto por chave. Tente de novo no próximo minuto.`,
+    );
+  }
   return {
     chaveId: k["chave_id"] as string,
     tenantId: k["tenant_id"] as string,
@@ -354,6 +373,7 @@ export async function listarAtivosApi(ctx: ContextoApi, url: URL) {
 export const DOCUMENTACAO = {
   versao: "v1",
   autenticacao: "Authorization: Bearer bo_... (Administração › Integrações)",
+  limite: `${LIMITE_POR_MINUTO} chamadas por minuto por chave (acima disso, HTTP 429 com Retry-After)`,
   endpoints: [
     {
       metodo: "GET",

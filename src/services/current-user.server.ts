@@ -138,6 +138,10 @@ export interface ContextoUsuario {
 export type Sessao =
   | { estado: "anonimo" }
   | { estado: "sem_tenant"; nome: string; email: string }
+  /** Tem verificação em duas etapas e ainda não digitou o código. */
+  | { estado: "verificar_2fa"; nome: string; email: string }
+  /** A empresa exige duas etapas e a pessoa ainda não ativou. */
+  | { estado: "cadastrar_2fa"; nome: string; email: string }
   | { estado: "ok"; ctx: ContextoUsuario };
 
 export class NaoAutenticadoError extends Error {
@@ -183,6 +187,14 @@ async function lerSessao(): Promise<Sessao> {
   } = await supabase.auth.getUser();
   if (!user) return { estado: "anonimo" };
 
+  // Duas etapas: com o fator cadastrado, a sessão só vale depois do
+  // código (nível aal2). Até lá, nada de dados — só a tela do código.
+  const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const confirmou2fa = nivel?.currentLevel === "aal2";
+  if (nivel?.nextLevel === "aal2" && !confirmou2fa) {
+    return { estado: "verificar_2fa", nome: user.email ?? "", email: user.email ?? "" };
+  }
+
   const [perfil, tenantsRes, adminRes] = await Promise.all([
     supabase.from("usuarios").select("nome, email").eq("id", user.id).maybeSingle(),
     supabase.rpc("meus_tenants"),
@@ -203,10 +215,17 @@ async function lerSessao(): Promise<Sessao> {
   const tenant = tenants.find((t) => t.slug === preferido) ?? tenants[0]!;
   if (tenant.slug !== preferido) setCookie(COOKIE_TENANT, tenant.slug, OPCOES_COOKIE_TENANT);
 
-  const [acessoRes, planoRes] = await Promise.all([
+  const [acessoRes, planoRes, exigeRes] = await Promise.all([
     supabase.rpc("meu_acesso", { p_tenant: tenant.id }),
     supabase.rpc("situacao_assinatura", { p_tenant: tenant.id }),
+    // Só pergunta se a empresa exige duas etapas a quem ainda não confirmou.
+    confirmou2fa
+      ? Promise.resolve({ data: false })
+      : supabase.rpc("empresa_exige_2fa", { p_tenant: tenant.id }),
   ]);
+  // Empresa que exige duas etapas: quem ainda não ativou vai para o
+  // cadastro antes de qualquer outra tela.
+  if (exigeRes.data === true) return { estado: "cadastrar_2fa", nome, email };
   if (acessoRes.error) {
     throw new Error(`Falha ao carregar o perfil de acesso: ${acessoRes.error.message}`);
   }
@@ -255,6 +274,9 @@ async function lerSessao(): Promise<Sessao> {
 export async function getUsuarioAtual(): Promise<ContextoUsuario> {
   const sessao = await getSessao();
   if (sessao.estado === "anonimo") throw new NaoAutenticadoError();
+  if (sessao.estado === "verificar_2fa" || sessao.estado === "cadastrar_2fa") {
+    throw new NaoAutenticadoError("Conclua a verificação em duas etapas para continuar.");
+  }
   if (sessao.estado === "sem_tenant") {
     throw new Error(
       "Seu usuário não está vinculado a nenhuma empresa. Peça acesso ao administrador.",
@@ -395,4 +417,100 @@ export async function definirSenha(senha: string): Promise<{ erro: string | null
   if (error.code === "same_password") return { erro: null };
   if (error.code === "weak_password") return { erro: "Senha fraca. Use ao menos 8 caracteres." };
   return { erro: error.message };
+}
+
+// ------------------------------------------------------------ duas etapas
+
+export interface FatorTotp {
+  id: string;
+  nome: string;
+  criadoEm: string;
+}
+
+/** Situação das duas etapas da pessoa logada. */
+export async function estadoDuasEtapas(): Promise<{
+  fatores: FatorTotp[];
+  confirmado: boolean;
+  exigido: boolean;
+}> {
+  const supabase = getSupabaseServerClient();
+  const [{ data: lista }, { data: nivel }, { data: tenants }] = await Promise.all([
+    supabase.auth.mfa.listFactors(),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.rpc("meus_tenants"),
+  ]);
+  const ids = ((tenants ?? []) as { id: string }[]).map((t) => t.id);
+  const exigencias = await Promise.all(
+    ids.map((id) => supabase.rpc("empresa_exige_2fa", { p_tenant: id })),
+  );
+  return {
+    fatores: (lista?.totp ?? [])
+      .filter((f) => f.status === "verified")
+      .map((f) => ({
+        id: f.id,
+        nome: f.friendly_name ?? "Aplicativo autenticador",
+        criadoEm: f.created_at,
+      })),
+    confirmado: nivel?.currentLevel === "aal2",
+    exigido: exigencias.some((r) => r.data === true),
+  };
+}
+
+/** Começa o cadastro: devolve o QR code e o segredo para o aplicativo. */
+export async function iniciarCadastroDuasEtapas(): Promise<{
+  fatorId: string;
+  qrCode: string;
+  segredo: string;
+}> {
+  const supabase = getSupabaseServerClient();
+  // Cadastro começado e abandonado ocupa o nome: limpa antes.
+  const { data: lista } = await supabase.auth.mfa.listFactors();
+  for (const f of lista?.all ?? []) {
+    if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+  }
+  const { data, error } = await supabase.auth.mfa.enroll({
+    factorType: "totp",
+    friendlyName: `BeagleOne ${new Date().toLocaleDateString("pt-BR")}`,
+    issuer: "BeagleOne",
+  });
+  if (error || !data) throw new Error(error?.message ?? "Não foi possível iniciar o cadastro.");
+  return { fatorId: data.id, qrCode: data.totp.qr_code, segredo: data.totp.secret };
+}
+
+function erroCodigo(msg: string): string {
+  return /invalid|expired|code/i.test(msg)
+    ? "Código inválido ou expirado. Confira o relógio do celular e tente o código atual."
+    : msg;
+}
+
+/** Confere o primeiro código: o fator passa a valer e a sessão sobe para aal2. */
+export async function confirmarCadastroDuasEtapas(fatorId: string, codigo: string): Promise<void> {
+  const { error } = await getSupabaseServerClient().auth.mfa.challengeAndVerify({
+    factorId: fatorId,
+    code: codigo,
+  });
+  if (error) throw new Error(erroCodigo(error.message));
+}
+
+/** Código no login (sessão aal1 → aal2). */
+export async function verificarDuasEtapas(codigo: string): Promise<void> {
+  const supabase = getSupabaseServerClient();
+  const { data: lista } = await supabase.auth.mfa.listFactors();
+  const fator = (lista?.totp ?? []).find((f) => f.status === "verified");
+  if (!fator) throw new Error("Nenhum aplicativo autenticador cadastrado.");
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId: fator.id,
+    code: codigo,
+  });
+  if (error) throw new Error(erroCodigo(error.message));
+}
+
+/** Remove o fator. Recusa se alguma empresa da pessoa exige duas etapas. */
+export async function removerDuasEtapas(fatorId: string): Promise<void> {
+  const estado = await estadoDuasEtapas();
+  if (estado.exigido && estado.fatores.length <= 1) {
+    throw new Error("Sua empresa exige verificação em duas etapas: não dá para desativar.");
+  }
+  const { error } = await getSupabaseServerClient().auth.mfa.unenroll({ factorId: fatorId });
+  if (error) throw new Error(error.message);
 }

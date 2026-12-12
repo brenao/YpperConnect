@@ -25,6 +25,9 @@ const ROTAS_PUBLICAS = [
   "/esqueci-senha",
   // Avaliação do atendimento pelo link do e-mail: a assinatura do link é a credencial.
   "/avaliar",
+  // Páginas públicas de confiança.
+  "/status",
+  "/politica-seguranca",
 ];
 /** Prefixos públicos (com parâmetro). */
 const PREFIXOS_PUBLICOS = ["/indicacao/"];
@@ -107,7 +110,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       if (sessao.estado === "anonimo") throw redirect({ to: "/login" });
       return;
     }
+    // Duas etapas: primeiro o código (ou o cadastro, se a empresa exige).
+    if (sessao.estado === "verificar_2fa") {
+      if (location.pathname.endsWith("/verificar-2fa")) return;
+      throw redirect({ to: "/verificar-2fa" });
+    }
+    if (sessao.estado === "cadastrar_2fa") {
+      if (location.pathname.endsWith("/minha-conta")) return;
+      throw redirect({ to: "/minha-conta" });
+    }
+    if (location.pathname.endsWith("/verificar-2fa")) throw redirect({ to: "/" });
     if (sessao.estado !== "ok") throw redirect({ to: "/login" });
+    if (location.pathname.endsWith("/minha-conta")) return;
 
     // Plano: sem acesso, ou rota de módulo não contratado, vai para a
     // assinatura. Administração e plataforma ficam abertas para regularizar.

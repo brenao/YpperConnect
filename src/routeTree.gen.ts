@@ -26,19 +26,24 @@ import { Route as EsqueciSenhaRouteImport } from './routes/esqueci-senha'
 import { Route as GovernancaRouteImport } from './routes/governanca'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MatrizRouteImport } from './routes/matriz'
+import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as MudancasRouteImport } from './routes/mudancas'
 import { Route as ParalisadosRouteImport } from './routes/paralisados'
 import { Route as PermissoesRouteImport } from './routes/permissoes'
+import { Route as PoliticaSegurancaRouteImport } from './routes/politica-seguranca'
 import { Route as ProblemasRouteImport } from './routes/problemas'
 import { Route as ProjetosRouteImport } from './routes/projetos'
 import { Route as RecursosRouteImport } from './routes/recursos'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as StatusRouteImport } from './routes/status'
+import { Route as Verificar2faRouteImport } from './routes/verificar-2fa'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
 import { Route as AdministracaoCalendarioRouteImport } from './routes/administracao.calendario'
 import { Route as AdministracaoDepartamentosRouteImport } from './routes/administracao.departamentos'
 import { Route as AdministracaoFornecedoresRouteImport } from './routes/administracao.fornecedores'
 import { Route as AdministracaoIntegracoesRouteImport } from './routes/administracao.integracoes'
 import { Route as AdministracaoNotificacoesRouteImport } from './routes/administracao.notificacoes'
+import { Route as AdministracaoSegurancaRouteImport } from './routes/administracao.seguranca'
 import { Route as AdministracaoSistemasRouteImport } from './routes/administracao.sistemas'
 import { Route as AdministracaoUsuariosRouteImport } from './routes/administracao.usuarios'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -48,6 +53,7 @@ import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as IndicacaoCodigoRouteImport } from './routes/indicacao.$codigo'
 import { Route as PlataformaComercialRouteImport } from './routes/plataforma.comercial'
 import { Route as PlataformaEmpresasRouteImport } from './routes/plataforma.empresas'
+import { Route as PlataformaIncidentesRouteImport } from './routes/plataforma.incidentes'
 import { Route as ProjetosProjectIdRouteImport } from './routes/projetos_.$projectId'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiWebhooksAsaasRouteImport } from './routes/api/webhooks/asaas'
@@ -137,6 +143,11 @@ const MatrizRoute = MatrizRouteImport.update({
   path: '/matriz',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MinhaContaRoute = MinhaContaRouteImport.update({
+  id: '/minha-conta',
+  path: '/minha-conta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MudancasRoute = MudancasRouteImport.update({
   id: '/mudancas',
   path: '/mudancas',
@@ -150,6 +161,11 @@ const ParalisadosRoute = ParalisadosRouteImport.update({
 const PermissoesRoute = PermissoesRouteImport.update({
   id: '/permissoes',
   path: '/permissoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PoliticaSegurancaRoute = PoliticaSegurancaRouteImport.update({
+  id: '/politica-seguranca',
+  path: '/politica-seguranca',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProblemasRoute = ProblemasRouteImport.update({
@@ -170,6 +186,16 @@ const RecursosRoute = RecursosRouteImport.update({
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Verificar2faRoute = Verificar2faRouteImport.update({
+  id: '/verificar-2fa',
+  path: '/verificar-2fa',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdministracaoIndexRoute = AdministracaoIndexRouteImport.update({
@@ -206,6 +232,11 @@ const AdministracaoNotificacoesRoute =
     path: '/administracao/notificacoes',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdministracaoSegurancaRoute = AdministracaoSegurancaRouteImport.update({
+  id: '/administracao/seguranca',
+  path: '/administracao/seguranca',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdministracaoSistemasRoute = AdministracaoSistemasRouteImport.update({
   id: '/administracao/sistemas',
   path: '/administracao/sistemas',
@@ -251,6 +282,11 @@ const PlataformaEmpresasRoute = PlataformaEmpresasRouteImport.update({
   path: '/plataforma/empresas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaIncidentesRoute = PlataformaIncidentesRouteImport.update({
+  id: '/plataforma/incidentes',
+  path: '/plataforma/incidentes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetosProjectIdRoute = ProjetosProjectIdRouteImport.update({
   id: '/projetos_/$projectId',
   path: '/projetos/$projectId',
@@ -285,18 +321,23 @@ export interface FileRoutesByFullPath {
   '/governanca': typeof GovernancaRoute
   '/login': typeof LoginRoute
   '/matriz': typeof MatrizRoute
+  '/minha-conta': typeof MinhaContaRoute
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
+  '/politica-seguranca': typeof PoliticaSegurancaRoute
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/status': typeof StatusRoute
+  '/verificar-2fa': typeof Verificar2faRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
   '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
+  '/administracao/seguranca': typeof AdministracaoSegurancaRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
@@ -306,6 +347,7 @@ export interface FileRoutesByFullPath {
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
+  '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -329,18 +371,23 @@ export interface FileRoutesByTo {
   '/governanca': typeof GovernancaRoute
   '/login': typeof LoginRoute
   '/matriz': typeof MatrizRoute
+  '/minha-conta': typeof MinhaContaRoute
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
+  '/politica-seguranca': typeof PoliticaSegurancaRoute
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/status': typeof StatusRoute
+  '/verificar-2fa': typeof Verificar2faRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
   '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
+  '/administracao/seguranca': typeof AdministracaoSegurancaRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
@@ -350,6 +397,7 @@ export interface FileRoutesByTo {
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
+  '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -374,18 +422,23 @@ export interface FileRoutesById {
   '/governanca': typeof GovernancaRoute
   '/login': typeof LoginRoute
   '/matriz': typeof MatrizRoute
+  '/minha-conta': typeof MinhaContaRoute
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
+  '/politica-seguranca': typeof PoliticaSegurancaRoute
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/status': typeof StatusRoute
+  '/verificar-2fa': typeof Verificar2faRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
   '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
+  '/administracao/seguranca': typeof AdministracaoSegurancaRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
@@ -395,6 +448,7 @@ export interface FileRoutesById {
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
+  '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/projetos_/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -420,18 +474,23 @@ export interface FileRouteTypes {
     | '/governanca'
     | '/login'
     | '/matriz'
+    | '/minha-conta'
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
+    | '/politica-seguranca'
     | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/relatorios'
+    | '/status'
+    | '/verificar-2fa'
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
     | '/administracao/integracoes'
     | '/administracao/notificacoes'
+    | '/administracao/seguranca'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
     | '/api/chat'
@@ -441,6 +500,7 @@ export interface FileRouteTypes {
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
     | '/plataforma/empresas'
+    | '/plataforma/incidentes'
     | '/projetos/$projectId'
     | '/administracao/'
     | '/api/v1/$'
@@ -464,18 +524,23 @@ export interface FileRouteTypes {
     | '/governanca'
     | '/login'
     | '/matriz'
+    | '/minha-conta'
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
+    | '/politica-seguranca'
     | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/relatorios'
+    | '/status'
+    | '/verificar-2fa'
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
     | '/administracao/integracoes'
     | '/administracao/notificacoes'
+    | '/administracao/seguranca'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
     | '/api/chat'
@@ -485,6 +550,7 @@ export interface FileRouteTypes {
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
     | '/plataforma/empresas'
+    | '/plataforma/incidentes'
     | '/projetos/$projectId'
     | '/administracao'
     | '/api/v1/$'
@@ -508,18 +574,23 @@ export interface FileRouteTypes {
     | '/governanca'
     | '/login'
     | '/matriz'
+    | '/minha-conta'
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
+    | '/politica-seguranca'
     | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/relatorios'
+    | '/status'
+    | '/verificar-2fa'
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
     | '/administracao/integracoes'
     | '/administracao/notificacoes'
+    | '/administracao/seguranca'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
     | '/api/chat'
@@ -529,6 +600,7 @@ export interface FileRouteTypes {
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
     | '/plataforma/empresas'
+    | '/plataforma/incidentes'
     | '/projetos_/$projectId'
     | '/administracao/'
     | '/api/v1/$'
@@ -553,18 +625,23 @@ export interface RootRouteChildren {
   GovernancaRoute: typeof GovernancaRoute
   LoginRoute: typeof LoginRoute
   MatrizRoute: typeof MatrizRoute
+  MinhaContaRoute: typeof MinhaContaRoute
   MudancasRoute: typeof MudancasRoute
   ParalisadosRoute: typeof ParalisadosRoute
   PermissoesRoute: typeof PermissoesRoute
+  PoliticaSegurancaRoute: typeof PoliticaSegurancaRoute
   ProblemasRoute: typeof ProblemasRoute
   ProjetosRoute: typeof ProjetosRoute
   RecursosRoute: typeof RecursosRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  StatusRoute: typeof StatusRoute
+  Verificar2faRoute: typeof Verificar2faRoute
   AdministracaoCalendarioRoute: typeof AdministracaoCalendarioRoute
   AdministracaoDepartamentosRoute: typeof AdministracaoDepartamentosRoute
   AdministracaoFornecedoresRoute: typeof AdministracaoFornecedoresRoute
   AdministracaoIntegracoesRoute: typeof AdministracaoIntegracoesRoute
   AdministracaoNotificacoesRoute: typeof AdministracaoNotificacoesRoute
+  AdministracaoSegurancaRoute: typeof AdministracaoSegurancaRoute
   AdministracaoSistemasRoute: typeof AdministracaoSistemasRoute
   AdministracaoUsuariosRoute: typeof AdministracaoUsuariosRoute
   ApiChatRoute: typeof ApiChatRoute
@@ -574,6 +651,7 @@ export interface RootRouteChildren {
   IndicacaoCodigoRoute: typeof IndicacaoCodigoRoute
   PlataformaComercialRoute: typeof PlataformaComercialRoute
   PlataformaEmpresasRoute: typeof PlataformaEmpresasRoute
+  PlataformaIncidentesRoute: typeof PlataformaIncidentesRoute
   ProjetosProjectIdRoute: typeof ProjetosProjectIdRoute
   AdministracaoIndexRoute: typeof AdministracaoIndexRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
@@ -701,6 +779,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatrizRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/minha-conta': {
+      id: '/minha-conta'
+      path: '/minha-conta'
+      fullPath: '/minha-conta'
+      preLoaderRoute: typeof MinhaContaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mudancas': {
       id: '/mudancas'
       path: '/mudancas'
@@ -720,6 +805,13 @@ declare module '@tanstack/react-router' {
       path: '/permissoes'
       fullPath: '/permissoes'
       preLoaderRoute: typeof PermissoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/politica-seguranca': {
+      id: '/politica-seguranca'
+      path: '/politica-seguranca'
+      fullPath: '/politica-seguranca'
+      preLoaderRoute: typeof PoliticaSegurancaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/problemas': {
@@ -748,6 +840,20 @@ declare module '@tanstack/react-router' {
       path: '/relatorios'
       fullPath: '/relatorios'
       preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verificar-2fa': {
+      id: '/verificar-2fa'
+      path: '/verificar-2fa'
+      fullPath: '/verificar-2fa'
+      preLoaderRoute: typeof Verificar2faRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/': {
@@ -790,6 +896,13 @@ declare module '@tanstack/react-router' {
       path: '/administracao/notificacoes'
       fullPath: '/administracao/notificacoes'
       preLoaderRoute: typeof AdministracaoNotificacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/administracao/seguranca': {
+      id: '/administracao/seguranca'
+      path: '/administracao/seguranca'
+      fullPath: '/administracao/seguranca'
+      preLoaderRoute: typeof AdministracaoSegurancaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/administracao/sistemas': {
@@ -855,6 +968,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlataformaEmpresasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/incidentes': {
+      id: '/plataforma/incidentes'
+      path: '/plataforma/incidentes'
+      fullPath: '/plataforma/incidentes'
+      preLoaderRoute: typeof PlataformaIncidentesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projetos_/$projectId': {
       id: '/projetos_/$projectId'
       path: '/projetos/$projectId'
@@ -897,18 +1017,23 @@ const rootRouteChildren: RootRouteChildren = {
   GovernancaRoute: GovernancaRoute,
   LoginRoute: LoginRoute,
   MatrizRoute: MatrizRoute,
+  MinhaContaRoute: MinhaContaRoute,
   MudancasRoute: MudancasRoute,
   ParalisadosRoute: ParalisadosRoute,
   PermissoesRoute: PermissoesRoute,
+  PoliticaSegurancaRoute: PoliticaSegurancaRoute,
   ProblemasRoute: ProblemasRoute,
   ProjetosRoute: ProjetosRoute,
   RecursosRoute: RecursosRoute,
   RelatoriosRoute: RelatoriosRoute,
+  StatusRoute: StatusRoute,
+  Verificar2faRoute: Verificar2faRoute,
   AdministracaoCalendarioRoute: AdministracaoCalendarioRoute,
   AdministracaoDepartamentosRoute: AdministracaoDepartamentosRoute,
   AdministracaoFornecedoresRoute: AdministracaoFornecedoresRoute,
   AdministracaoIntegracoesRoute: AdministracaoIntegracoesRoute,
   AdministracaoNotificacoesRoute: AdministracaoNotificacoesRoute,
+  AdministracaoSegurancaRoute: AdministracaoSegurancaRoute,
   AdministracaoSistemasRoute: AdministracaoSistemasRoute,
   AdministracaoUsuariosRoute: AdministracaoUsuariosRoute,
   ApiChatRoute: ApiChatRoute,
@@ -918,6 +1043,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndicacaoCodigoRoute: IndicacaoCodigoRoute,
   PlataformaComercialRoute: PlataformaComercialRoute,
   PlataformaEmpresasRoute: PlataformaEmpresasRoute,
+  PlataformaIncidentesRoute: PlataformaIncidentesRoute,
   ProjetosProjectIdRoute: ProjetosProjectIdRoute,
   AdministracaoIndexRoute: AdministracaoIndexRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,

@@ -652,7 +652,8 @@ function Documentacao() {
   -d '{"titulo":"Servidor de arquivos fora do ar","descricao":"Alerta do monitoramento","impacto":"alto","urgencia":"alta","solicitanteEmail":"pessoa@suaempresa.com.br"}'`}</Bloco>
           <p className="text-[11px] text-muted-foreground">
             tipo: incidente ou requisicao · impacto: alto, medio, baixo · urgencia: alta, media,
-            baixa · sistemaId (opcional) direciona para a equipe do sistema.
+            baixa · sistemaId (opcional) direciona para a equipe do sistema. Limite: 120 chamadas
+            por minuto por chave (acima disso, HTTP 429).
           </p>
         </div>
         <div className="space-y-1.5">

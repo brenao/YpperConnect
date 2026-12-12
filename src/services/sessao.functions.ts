@@ -34,7 +34,7 @@ const MODULOS_SEMPRE_DO_ADMIN = ["/administracao", "/permissoes"];
  *   ok          logado e trabalhando numa empresa
  */
 export interface SessaoResumo {
-  estado: "anonimo" | "sem_tenant" | "ok";
+  estado: "anonimo" | "sem_tenant" | "verificar_2fa" | "cadastrar_2fa" | "ok";
   usuario: { id: string; nome: string; email: string } | null;
   tenant: { id: string; slug: string; nome: string; tipo: "interno" | "cliente" } | null;
   tenants: { id: string; slug: string; nome: string; tipo: "interno" | "cliente" }[];
@@ -63,6 +63,13 @@ export const sessaoFn = createServerFn({ method: "GET" }).handler(
 
     if (sessao.estado === "anonimo") return { ...VAZIA, estado: "anonimo", usuario: null };
     const afiliado = await souAfiliado();
+    if (sessao.estado === "verificar_2fa" || sessao.estado === "cadastrar_2fa") {
+      return {
+        ...VAZIA,
+        estado: sessao.estado,
+        usuario: { id: "", nome: sessao.nome, email: sessao.email },
+      };
+    }
     if (sessao.estado === "sem_tenant") {
       return {
         ...VAZIA,
@@ -163,5 +170,45 @@ export const esqueciSenhaFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { solicitarRecuperacao } = await import("@/services/recuperacao.server");
     await solicitarRecuperacao(data.email);
+    return { ok: true };
+  });
+
+// ------------------------------------------------------------ duas etapas
+
+const Codigo = z.object({
+  codigo: z.string().regex(/^\d{6}$/, "Digite os 6 números do aplicativo."),
+});
+
+export const estadoDuasEtapasFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { estadoDuasEtapas } = await servidor();
+  return estadoDuasEtapas();
+});
+
+export const iniciarCadastroDuasEtapasFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { iniciarCadastroDuasEtapas } = await servidor();
+  return iniciarCadastroDuasEtapas();
+});
+
+export const confirmarCadastroDuasEtapasFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => Codigo.extend({ fatorId: z.string().min(1).max(100) }).parse(d))
+  .handler(async ({ data }) => {
+    const { confirmarCadastroDuasEtapas } = await servidor();
+    await confirmarCadastroDuasEtapas(data.fatorId, data.codigo);
+    return { ok: true };
+  });
+
+export const verificarDuasEtapasFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => Codigo.parse(d))
+  .handler(async ({ data }) => {
+    const { verificarDuasEtapas } = await servidor();
+    await verificarDuasEtapas(data.codigo);
+    return { ok: true };
+  });
+
+export const removerDuasEtapasFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ fatorId: z.string().min(1).max(100) }).parse(d))
+  .handler(async ({ data }) => {
+    const { removerDuasEtapas } = await servidor();
+    await removerDuasEtapas(data.fatorId);
     return { ok: true };
   });

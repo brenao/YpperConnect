@@ -1,0 +1,5 @@
+Contact: mailto:seguranca@beagleone.com.br
+Expires: 2027-12-12T00:00:00.000Z
+Preferred-Languages: pt, en
+Policy: https://app.beagleone.com.br/politica-seguranca
+Canonical: https://app.beagleone.com.br/.well-known/security.txt

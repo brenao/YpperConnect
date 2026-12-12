@@ -25,6 +25,7 @@ import { PainelFornecedores } from "@/views/fornecedores-admin";
 import { PainelDepartamentos } from "@/views/departamentos-admin";
 import { PainelTeams } from "@/views/teams-admin";
 import { PainelIntegracoes } from "@/views/integracoes-admin";
+import { PainelSegurancaEmpresa } from "@/views/seguranca-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1454,6 +1455,17 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
           {/* ---------------------------------------------- fornecedores */}
           <TabsContent value="fornecedores" className="mt-4">
             <PainelFornecedores isAdmin={isAdmin} />
+          </TabsContent>
+
+          {/* ------------------------------------------------- segurança */}
+          <TabsContent value="seguranca" className="mt-4">
+            {isAdmin ? (
+              <PainelSegurancaEmpresa />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Só administradores alteram a segurança da empresa.
+              </p>
+            )}
           </TabsContent>
 
           {/* ----------------------------------------------- integrações */}

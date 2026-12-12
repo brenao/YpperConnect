@@ -8,6 +8,8 @@ import {
   HardDrive,
   BarChart3,
   Plug,
+  Lock,
+  Activity,
   BookOpen,
   Boxes,
   GanttChartSquare,
@@ -141,6 +143,12 @@ const navAdministracao = [
     to: "/administracao/notificacoes",
     label: "Notificações",
     icon: Mail,
+    modulo: "/administracao",
+  },
+  {
+    to: "/administracao/seguranca",
+    label: "Segurança",
+    icon: Lock,
     modulo: "/administracao",
   },
   {
@@ -514,6 +522,18 @@ export function AppShell({
                 <CreditCard className="size-4" />
                 Comercial
               </Link>
+              <Link
+                to="/plataforma/incidentes"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                  pathname.startsWith("/plataforma/incidentes")
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                )}
+              >
+                <Activity className="size-4" />
+                Status e incidentes
+              </Link>
             </div>
           ) : null}
         </nav>
@@ -542,12 +562,16 @@ export function AppShell({
             <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
             <SeletorEmpresa />
             {usuario.data ? (
-              <span className="hidden text-right sm:block">
+              <Link
+                to="/minha-conta"
+                title="Minha conta e segurança"
+                className="hidden rounded-md px-1 text-right hover:bg-secondary/60 sm:block"
+              >
                 <span className="block text-xs font-medium leading-tight">{usuario.data.nome}</span>
                 <span className="block text-[11px] leading-tight text-muted-foreground">
                   {usuario.data.admin ? "Administrador" : "Usuário"}
                 </span>
-              </span>
+              </Link>
             ) : null}
             <BotaoSair />
           </div>
