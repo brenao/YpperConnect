@@ -8,6 +8,7 @@ import {
   HardDrive,
   BarChart3,
   Plug,
+  Palette,
   Lock,
   Activity,
   BookOpen,
@@ -143,6 +144,12 @@ const navAdministracao = [
     to: "/administracao/notificacoes",
     label: "Notificações",
     icon: Mail,
+    modulo: "/administracao",
+  },
+  {
+    to: "/administracao/personalizacao",
+    label: "Personalização",
+    icon: Palette,
     modulo: "/administracao",
   },
   {

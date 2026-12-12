@@ -13,7 +13,8 @@ export type SecaoAdministracao =
   | "fornecedores"
   | "notificacoes"
   | "integracoes"
-  | "seguranca";
+  | "seguranca"
+  | "personalizacao";
 
 export const SECOES_ADMINISTRACAO: Record<
   SecaoAdministracao,
@@ -42,6 +43,10 @@ export const SECOES_ADMINISTRACAO: Record<
   notificacoes: {
     titulo: "Notificações",
     subtitulo: "Avisos no Teams, fila de e-mails, rotinas agendadas e servidor de envio",
+  },
+  personalizacao: {
+    titulo: "Personalização",
+    subtitulo: "Cores dos cards do quadro dos projetos da empresa",
   },
   seguranca: {
     titulo: "Segurança",

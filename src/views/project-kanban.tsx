@@ -9,13 +9,15 @@
  */
 
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { QuadroTarefa, Tarefa } from "@/repositories/projetos.repo";
 import { moverTarefaFn } from "@/services/projetos.functions";
 import { cn } from "@/lib/utils";
+import { CORES_PADRAO, corDoTexto } from "@/models/cores-cards";
+import { coresCardsFn } from "@/services/cores-cards.functions";
 
 /**
  * "A fazer" virou "Esta semana".
@@ -100,6 +102,12 @@ export function ProjectKanban({
   }
 
   const hoje = meiaNoite(new Date());
+  const coresQ = useQuery({
+    queryKey: ["cores-cards"],
+    queryFn: () => coresCardsFn(),
+    staleTime: 5 * 60_000,
+  });
+  const cores = coresQ.data ?? CORES_PADRAO;
   const corte = fimDaSemana(hoje);
 
   /**
@@ -154,7 +162,7 @@ export function ProjectKanban({
       {atrasadas > 0 ? (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert className="size-3.5 text-warning" />
-          {atrasadas} tarefa(s) com término no passado — destacadas em laranja.
+          {atrasadas} tarefa(s) com término no passado — destacadas na cor de atraso.
         </p>
       ) : null}
 
@@ -226,14 +234,20 @@ export function ProjectKanban({
                           // Laranja é estado, não decoração: o papel
                           // muda de cor quando o prazo passou, e a cor
                           // vence o amarelo padrão.
-                          atrasada
-                            ? "bg-[#fdba74] text-[#4a2400]"
-                            : done
-                              ? "bg-[#e7e3cf] text-[#3f3000]"
-                              : "bg-[#fde68a] text-[#3f3000]",
+                          // Cores da empresa (Administração › Personalização).
                           editavel ? "cursor-grab active:cursor-grabbing" : "cursor-default",
                           arrastando === t.id ? "rotate-2 opacity-60" : "",
                         )}
+                        style={{
+                          backgroundColor: atrasada
+                            ? cores.atraso
+                            : done
+                              ? cores.concluido
+                              : cores.padrao,
+                          color: corDoTexto(
+                            atrasada ? cores.atraso : done ? cores.concluido : cores.padrao,
+                          ),
+                        }}
                       >
                         <p
                           className={cn(
@@ -248,7 +262,7 @@ export function ProjectKanban({
                           {atrasada ? (
                             <Badge
                               variant="outline"
-                              className="gap-1 border-[#7c2d12]/40 text-[10px] font-semibold text-[#7c2d12]"
+                              className="gap-1 border-current/40 text-[10px] font-semibold"
                             >
                               <TriangleAlert className="size-3" /> atrasada
                             </Badge>
@@ -256,7 +270,7 @@ export function ProjectKanban({
                           {puxadaPelaData ? (
                             <Badge
                               variant="outline"
-                              className="gap-1 border-[#8a6d09]/40 text-[10px] text-[#6b5a15]"
+                              className="gap-1 border-current/30 text-[10px] opacity-75"
                               title="Está no backlog e começa nesta semana. Arraste para confirmar que entrou na fila."
                             >
                               <CalendarClock className="size-3" /> do backlog
@@ -267,9 +281,7 @@ export function ProjectKanban({
                               variant="outline"
                               className={cn(
                                 "text-[10px]",
-                                atrasada
-                                  ? "border-[#7c2d12]/40 text-[#7c2d12]"
-                                  : "border-[#8a6d09]/40 text-[#6b5a15]",
+                                atrasada ? "border-current/40" : "border-current/30 opacity-75",
                               )}
                             >
                               marco
@@ -278,7 +290,7 @@ export function ProjectKanban({
                           <span
                             className={cn(
                               "font-mono text-[11px]",
-                              atrasada ? "font-semibold text-[#7c2d12]" : "text-[#6b5a15]",
+                              atrasada ? "font-semibold" : "opacity-75",
                             )}
                           >
                             {fmt(t.inicio)} — {fmt(t.fim)}
@@ -289,7 +301,7 @@ export function ProjectKanban({
                           <p
                             className={cn(
                               "mt-1.5 truncate text-[11px]",
-                              atrasada ? "text-[#7c2d12]" : "text-[#6b5a15]",
+                              atrasada ? "" : "opacity-75",
                             )}
                           >
                             {(responsaveis[t.id] ?? []).map(nomeRecurso).join(", ")}
@@ -297,11 +309,11 @@ export function ProjectKanban({
                         ) : null}
 
                         {!done && t.progresso > 0 ? (
-                          <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#00000022]">
+                          <div className="mt-2 h-1 overflow-hidden rounded-full bg-current/20">
                             <div
                               className={cn(
-                                "h-full rounded-full",
-                                atrasada ? "bg-[#7c2d12]" : "bg-[#8a6d09]",
+                                "h-full rounded-full bg-current",
+                                atrasada ? "" : "opacity-70",
                               )}
                               style={{ width: `${t.progresso}%` }}
                             />

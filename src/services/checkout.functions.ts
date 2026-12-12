@@ -50,3 +50,34 @@ export const validarCupomFn = createServerFn({ method: "GET" })
     const { validarCupom } = await import("@/services/checkout.server");
     return validarCupom(data.codigo, data.email);
   });
+
+// ------------------------------------------------------------ troca de plano
+
+const PedidoTroca = z.object({
+  plano: z.string().min(2).max(60),
+  ciclo: z.enum(["mensal", "anual"]),
+  usuarios: z.number().int().min(1).max(9999),
+  addonIa: z.boolean(),
+  documento: z
+    .string()
+    .max(20)
+    .nullable()
+    .transform((s) => (s && s.replace(/\D/g, "") ? s.replace(/\D/g, "") : null)),
+});
+
+/** Preço e próxima cobrança do plano escolhido, sem gravar nada. */
+export const simularTrocaPlanoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => PedidoTroca.parse(d))
+  .handler(async ({ data }) => {
+    const { getUsuarioAtual } = await import("@/services/current-user.server");
+    const { simularTroca } = await import("@/services/troca-plano.server");
+    return simularTroca(await getUsuarioAtual(), data);
+  });
+
+export const aplicarTrocaPlanoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => PedidoTroca.parse(d))
+  .handler(async ({ data }) => {
+    const { getUsuarioAtual } = await import("@/services/current-user.server");
+    const { aplicarTroca } = await import("@/services/troca-plano.server");
+    return aplicarTroca(await getUsuarioAtual(), data);
+  });

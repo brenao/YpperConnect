@@ -5,6 +5,7 @@ import { AppShell } from "@/views/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { sessaoFn } from "@/services/sessao.functions";
 import type { SituacaoPlano } from "@/models/plano";
+import { TrocaPlano } from "@/views/troca-plano";
 
 export const Route = createFileRoute("/assinatura")({
   head: () => ({ meta: [{ title: "Assinatura · BeagleOne" }] }),
@@ -121,10 +122,17 @@ function Assinatura() {
             </div>
           </section>
 
+          {sessao.data?.admin ? (
+            <TrocaPlano atual={p} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Só o administrador da empresa muda o plano.
+            </p>
+          )}
+
           <p className="text-xs text-muted-foreground">
             Usuário pagante é quem atende chamados (tem equipe), gerencia projetos ou é
-            administrador. Quem só abre chamados não conta. A contratação e a troca de plano pela
-            tela chegam em breve; até lá, fale com a equipe BeagleOne.
+            administrador. Quem só abre chamados não conta.
           </p>
         </div>
       )}
