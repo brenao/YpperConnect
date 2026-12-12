@@ -32,6 +32,7 @@ import { Route as PermissoesRouteImport } from './routes/permissoes'
 import { Route as ProblemasRouteImport } from './routes/problemas'
 import { Route as ProjetosRouteImport } from './routes/projetos'
 import { Route as RecursosRouteImport } from './routes/recursos'
+import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
 import { Route as AdministracaoCalendarioRouteImport } from './routes/administracao.calendario'
 import { Route as AdministracaoDepartamentosRouteImport } from './routes/administracao.departamentos'
@@ -166,6 +167,11 @@ const RecursosRoute = RecursosRouteImport.update({
   path: '/recursos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RelatoriosRoute = RelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdministracaoIndexRoute = AdministracaoIndexRouteImport.update({
   id: '/administracao/',
   path: '/administracao/',
@@ -285,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
+  '/relatorios': typeof RelatoriosRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
@@ -328,6 +335,7 @@ export interface FileRoutesByTo {
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
+  '/relatorios': typeof RelatoriosRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
@@ -372,6 +380,7 @@ export interface FileRoutesById {
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
+  '/relatorios': typeof RelatoriosRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
   '/administracao/departamentos': typeof AdministracaoDepartamentosRoute
   '/administracao/fornecedores': typeof AdministracaoFornecedoresRoute
@@ -417,6 +426,7 @@ export interface FileRouteTypes {
     | '/problemas'
     | '/projetos'
     | '/recursos'
+    | '/relatorios'
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/problemas'
     | '/projetos'
     | '/recursos'
+    | '/relatorios'
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
@@ -503,6 +514,7 @@ export interface FileRouteTypes {
     | '/problemas'
     | '/projetos'
     | '/recursos'
+    | '/relatorios'
     | '/administracao/calendario'
     | '/administracao/departamentos'
     | '/administracao/fornecedores'
@@ -547,6 +559,7 @@ export interface RootRouteChildren {
   ProblemasRoute: typeof ProblemasRoute
   ProjetosRoute: typeof ProjetosRoute
   RecursosRoute: typeof RecursosRoute
+  RelatoriosRoute: typeof RelatoriosRoute
   AdministracaoCalendarioRoute: typeof AdministracaoCalendarioRoute
   AdministracaoDepartamentosRoute: typeof AdministracaoDepartamentosRoute
   AdministracaoFornecedoresRoute: typeof AdministracaoFornecedoresRoute
@@ -730,6 +743,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecursosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/relatorios': {
+      id: '/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/administracao/': {
       id: '/administracao/'
       path: '/administracao'
@@ -883,6 +903,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProblemasRoute: ProblemasRoute,
   ProjetosRoute: ProjetosRoute,
   RecursosRoute: RecursosRoute,
+  RelatoriosRoute: RelatoriosRoute,
   AdministracaoCalendarioRoute: AdministracaoCalendarioRoute,
   AdministracaoDepartamentosRoute: AdministracaoDepartamentosRoute,
   AdministracaoFornecedoresRoute: AdministracaoFornecedoresRoute,

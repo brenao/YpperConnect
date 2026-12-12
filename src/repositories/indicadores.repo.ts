@@ -482,6 +482,11 @@ export interface ProjetoPortfolio {
   inicio: Date;
   fim: Date;
   progresso: number;
+  /** Progresso esperado hoje, pela última baseline (ou pelas datas, sem baseline). */
+  esperado: number;
+  capex: number | string | null;
+  custoRealizado: number | string | null;
+  moeda: string | null;
   diasSemAtualizar: number | null;
   atrasado: boolean;
 }
@@ -528,6 +533,8 @@ export async function portfolio(f: FiltroPortfolio = {}): Promise<ProjetoPortfol
   const linhas = await consultar<LinhaProjetoPortfolio>(
     `SELECT p.id, p.nome, p.status, u.nome AS gerente_nome, p.inicio, p.fim,
             COALESCE(ROUND(t.media), 0) AS progresso,
+            COALESCE(ROUND(e.esperado), 0) AS esperado,
+            p.capex, p.custo_realizado, p.moeda,
             CURRENT_DATE - COALESCE(a.ultima, p.criado_em::date) AS dias_sem_atualizar,
             CASE WHEN p.status IN ('planejamento', 'execucao') AND p.fim < CURRENT_DATE
                  THEN 1 ELSE 0 END AS atrasado
@@ -547,6 +554,26 @@ export async function portfolio(f: FiltroPortfolio = {}): Promise<ProjetoPortfol
                                       WHERE c.pai_id = f.id AND c.ativo = true)
                    GROUP BY f.projeto_id) t
               ON t.projeto_id = p.id
+       -- Esperado hoje, na mesma régua do detalhe: cada folha vale o
+       -- quanto do seu intervalo já passou, ponderado pela duração, com
+       -- as datas da última baseline (sem baseline, as datas atuais).
+       LEFT JOIN (SELECT f.projeto_id,
+                         100 * SUM(LEAST(1, GREATEST(0,
+                                 (CURRENT_DATE - COALESCE(bt.inicio, f.inicio::date) + 1)::numeric
+                                 / NULLIF(COALESCE(bt.fim, f.fim::date) - COALESCE(bt.inicio, f.inicio::date) + 1, 0)))
+                               * (COALESCE(bt.fim, f.fim::date) - COALESCE(bt.inicio, f.inicio::date) + 1))
+                           / NULLIF(SUM(COALESCE(bt.fim, f.fim::date) - COALESCE(bt.inicio, f.inicio::date) + 1), 0)
+                           AS esperado
+                    FROM projeto_tarefas f
+                    LEFT JOIN LATERAL (SELECT b.id FROM projeto_baselines b
+                                        WHERE b.projeto_id = f.projeto_id
+                                        ORDER BY b.versao DESC LIMIT 1) ub ON true
+                    LEFT JOIN baseline_tarefas bt ON bt.baseline_id = ub.id AND bt.tarefa_id = f.id
+                   WHERE f.ativo = true
+                     AND NOT EXISTS (SELECT 1 FROM projeto_tarefas c
+                                      WHERE c.pai_id = f.id AND c.ativo = true)
+                   GROUP BY f.projeto_id) e
+              ON e.projeto_id = p.id
        -- Quando este projeto recebeu atenção pela última vez.
        --
        -- Cinco fontes com peso igual: o acompanhamento escrito, uma

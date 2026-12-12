@@ -394,6 +394,12 @@ export const APP_MODULES: AppModule[] = [
     grupo: "Gestão",
   },
   {
+    key: "/relatorios",
+    label: "Relatórios",
+    descricao: "Indicadores ITIL do atendimento: MTTR, SLA, primeiro contato, satisfação.",
+    grupo: "Gestão",
+  },
+  {
     key: "/administracao",
     label: "Administração",
     descricao: "Usuários, sistemas e notificações.",

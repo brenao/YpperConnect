@@ -37,6 +37,7 @@ const ROTAS_POR_MODULO: Record<ModuloComercial, string[]> = {
     "/catalogo",
     "/conhecimento",
     "/governanca",
+    "/relatorios",
   ],
   projetos: ["/projetos", "/backlog", "/paralisados", "/matriz", "/recursos", "/diretoria"],
   ia: ["/assistente"],

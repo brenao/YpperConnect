@@ -223,6 +223,17 @@ export const atualizarProjetoFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Custo realizado (quanto já foi gasto), para o índice de custo (CPI). */
+export const informarCustoRealizadoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ id: z.string(), valor: z.number().min(0).max(999_999_999_999).nullable() }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const { informarCustoRealizado } = await import("@/repositories/projetos.repo");
+    await informarCustoRealizado(await ctx(), data.id, data.valor);
+    return { ok: true };
+  });
+
 const TarefaBase = z.object({
   paiId: z.string().nullable().optional(),
   nome: z.string().min(3).max(300),

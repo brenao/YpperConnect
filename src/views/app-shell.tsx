@@ -6,6 +6,7 @@ import {
   GitPullRequestArrow,
   SearchCode,
   HardDrive,
+  BarChart3,
   Plug,
   BookOpen,
   Boxes,
@@ -102,6 +103,7 @@ const nav = [
   { to: "/catalogo", label: "Catálogo de serviços", icon: Boxes },
   { to: "/conhecimento", label: "Base de conhecimento", icon: BookOpen },
   { to: "/governanca", label: "Governança ITIL", icon: ShieldCheck },
+  { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/assistente", label: "Assistente IA", icon: Sparkles },
 ] as const;
 

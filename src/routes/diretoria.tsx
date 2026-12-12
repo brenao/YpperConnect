@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { diretoriaFn, portfolioFn } from "@/services/indicadores.functions";
 import { cn } from "@/lib/utils";
+import { SEMAFORO_CLASSE, semaforoIndice, valorAgregado } from "@/services/projeto-metricas";
 
 export const Route = createFileRoute("/diretoria")({
   head: () => ({
@@ -602,6 +603,18 @@ function Diretoria() {
                         <th className="w-32 px-4 py-2 font-medium">Situação</th>
                         <th className="w-28 px-4 py-2 font-medium">Término</th>
                         <th className="w-32 px-4 py-2 font-medium">Progresso</th>
+                        <th
+                          className="w-16 px-2 py-2 font-medium"
+                          title="Índice de prazo: progresso real ÷ esperado pela baseline"
+                        >
+                          SPI
+                        </th>
+                        <th
+                          className="w-16 px-2 py-2 font-medium"
+                          title="Índice de custo: valor agregado ÷ custo realizado (precisa de CAPEX e custo informado)"
+                        >
+                          CPI
+                        </th>
                         <th className="w-36 px-4 py-2 font-medium">Acompanhamento</th>
                       </tr>
                     </thead>
@@ -654,6 +667,37 @@ function Diretoria() {
                                 </span>
                               </span>
                             </td>
+                            {(() => {
+                              const ev = valorAgregado({
+                                esperado: p.esperado,
+                                real: p.progresso,
+                                capex: p.capex,
+                                custoRealizado: p.custoRealizado,
+                              });
+                              const celula = (v: number | null) => {
+                                const sem = encerrado ? null : semaforoIndice(v);
+                                return (
+                                  <td className="px-2 py-2">
+                                    <span
+                                      className={cn(
+                                        "rounded border px-1 font-mono text-[11px]",
+                                        sem
+                                          ? SEMAFORO_CLASSE[sem]
+                                          : "border-transparent text-muted-foreground",
+                                      )}
+                                    >
+                                      {v === null ? "—" : v.toFixed(2).replace(".", ",")}
+                                    </span>
+                                  </td>
+                                );
+                              };
+                              return (
+                                <>
+                                  {celula(ev.spi)}
+                                  {celula(ev.cpi)}
+                                </>
+                              );
+                            })()}
                             <td className="px-4 py-2 text-xs">
                               {p.diasSemAtualizar === null ? (
                                 <span className="text-destructive">nunca atualizado</span>

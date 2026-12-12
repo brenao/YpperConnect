@@ -10,7 +10,6 @@ import { TaskDialog } from "@/views/task-dialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatarValor } from "@/models/itsm-types";
 import type { Tarefa, TarefaCalculada } from "@/repositories/projetos.repo";
 import {
   detalheProjetoFn,
@@ -35,6 +34,7 @@ import { listarSolicitacoesParaAprovarFn } from "@/services/acesso-projeto.funct
 import { ProjectSchedule } from "@/views/project-schedule";
 import { ProjectTasks } from "@/views/project-tasks";
 import { ProjectBaseline } from "@/views/project-baseline";
+import { PainelValorAgregado } from "@/views/project-evm";
 import { ProjectCoach } from "@/views/project-coach";
 import { PainelAtencoes, PainelAtualizacoes, PainelRiscos } from "@/views/project-registros";
 import { PainelAcessos } from "@/views/project-acessos";
@@ -509,26 +509,19 @@ function DetalheProjeto() {
           </div>
 
           {/* Investimento aparece sempre, mesmo sem valor: a ausência é
-              informação — diz que o projeto é esforço interno, e não que
-              alguém esqueceu de preencher. */}
-          <div className="panel p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Investimento</p>
-            {formatarValor(projeto.capex, projeto.moeda) ? (
-              <>
-                <p className="mt-1 font-mono text-2xl font-semibold">
-                  {formatarValor(projeto.capex, projeto.moeda)}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  CAPEX previsto em {projeto.moeda === "USD" ? "dólar" : "real"}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="mt-1 font-mono text-2xl font-semibold text-muted-foreground">—</p>
-                <p className="mt-1 text-xs text-muted-foreground">Sem desembolso previsto</p>
-              </>
-            )}
-          </div>
+              informação. Com CAPEX e custo realizado, vira valor agregado
+              (SPI e CPI). */}
+          <PainelValorAgregado
+            projetoId={projectId}
+            capex={projeto.capex}
+            moeda={projeto.moeda}
+            custoRealizado={projeto.custoRealizado ?? null}
+            custoRealizadoEm={projeto.custoRealizadoEm ?? null}
+            esperado={esperado}
+            real={progresso}
+            gerencia={gerencia}
+            onSalvo={invalidar}
+          />
         </section>
 
         {projeto.objetivo ? (

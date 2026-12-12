@@ -66,6 +66,12 @@ export interface Projeto {
    */
   capex: number | null;
   moeda: string | null;
+  /**
+   * Quanto já foi gasto, informado pelo gerente (vem do financeiro). Com
+   * ele e o CAPEX, o projeto ganha índice de custo (CPI).
+   */
+  custoRealizado: number | null;
+  custoRealizadoEm: Date | null;
   /** Origem e priorização: preenchidos no backlog, mantidos depois. */
   areaDemandante: string | null;
   justificativa: string | null;
@@ -175,7 +181,7 @@ const SELECT_PROJETO = `
          p.status, p.inicio, p.fim,
          (p.usa_dias_uteis = true) AS usa_dias_uteis,
          (p.sigiloso = true) AS sigiloso,
-         p.capex, p.moeda,
+         p.capex, p.moeda, p.custo_realizado, p.custo_realizado_em,
          p.area_demandante, p.justificativa,
          p.valor, p.esforco, p.alcance, p.confianca,
          p.criado_em, p.atualizado_em
@@ -554,7 +560,7 @@ export async function listarProjetos(ctx: ContextoUsuario): Promise<ProjetoComPr
             p.status, p.inicio, p.fim,
             (p.usa_dias_uteis = true) AS usa_dias_uteis,
             (p.sigiloso = true) AS sigiloso,
-            p.capex, p.moeda,
+            p.capex, p.moeda, p.custo_realizado, p.custo_realizado_em,
             p.area_demandante, p.justificativa,
             p.valor, p.esforco, p.alcance, p.confianca,
             p.criado_em, p.atualizado_em,
@@ -1117,6 +1123,29 @@ export async function criarProjeto(ctx: ContextoUsuario, d: DadosProjeto): Promi
     },
   );
   return id;
+}
+
+/**
+ * Custo realizado do projeto, informado por quem gerencia. Valor nulo
+ * apaga a informação (o CPI some até alguém informar de novo).
+ */
+export async function informarCustoRealizado(
+  ctx: ContextoUsuario,
+  id: string,
+  valor: number | null,
+): Promise<void> {
+  await exigirGestaoProjeto(ctx, id, "informar o custo deste projeto");
+  if (valor !== null && (!Number.isFinite(valor) || valor < 0 || valor > 999_999_999_999)) {
+    throw new ErroDominio("Valor de custo inválido.");
+  }
+  const n = await executar(
+    `UPDATE projetos
+        SET custo_realizado = CAST(:valor AS numeric),
+            custo_realizado_em = CASE WHEN CAST(:valor AS numeric) IS NULL THEN NULL ELSE CURRENT_DATE END
+      WHERE id = :id`,
+    { id, valor },
+  );
+  if (n === 0) throw new ErroDominio("Projeto não encontrado.");
 }
 
 export async function atualizarProjeto(

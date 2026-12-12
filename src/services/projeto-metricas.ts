@@ -249,3 +249,63 @@ export function resumoParaIa(dados: {
     `Progresso real: ${dados.real}%`,
   ].join("\n");
 }
+
+// ------------------------------------------------------ valor agregado
+
+export interface ValorAgregado {
+  /** Orçamento (BAC): o CAPEX do projeto. */
+  orcamento: number | null;
+  /** Valor planejado até hoje (PV) e valor agregado (EV). */
+  planejado: number | null;
+  agregado: number | null;
+  /** Custo realizado (AC), informado pelo gerente. */
+  realizado: number | null;
+  /** Índice de prazo: progresso real ÷ esperado. 1 = no ritmo do plano. */
+  spi: number | null;
+  /** Índice de custo: valor agregado ÷ custo realizado. 1 = gastando o previsto. */
+  cpi: number | null;
+  /** Estimativa no término (EAC) = orçamento ÷ CPI. */
+  estimativaFinal: number | null;
+}
+
+/**
+ * Gerenciamento do valor agregado (EVM) a partir do que o projeto já tem:
+ * o progresso esperado (pela baseline) e o real, ponderados do mesmo
+ * jeito; o CAPEX como orçamento; e o custo realizado que o gerente
+ * informa. Sem custo realizado não há CPI — inventar o gasto pelo tempo
+ * decorrido daria um número bonito e falso.
+ */
+export function valorAgregado(d: {
+  esperado: number;
+  real: number;
+  capex: number | string | null;
+  custoRealizado: number | string | null;
+}): ValorAgregado {
+  const orcamento = d.capex === null || d.capex === "" ? null : Number(d.capex);
+  const realizado =
+    d.custoRealizado === null || d.custoRealizado === "" ? null : Number(d.custoRealizado);
+  const spi = d.esperado > 0 ? Math.round((d.real / d.esperado) * 100) / 100 : null;
+  const planejado = orcamento !== null ? (orcamento * d.esperado) / 100 : null;
+  const agregado = orcamento !== null ? (orcamento * d.real) / 100 : null;
+  const cpi =
+    agregado !== null && realizado !== null && realizado > 0
+      ? Math.round((agregado / realizado) * 100) / 100
+      : null;
+  return {
+    orcamento,
+    planejado,
+    agregado,
+    realizado,
+    spi,
+    cpi,
+    estimativaFinal: orcamento !== null && cpi ? orcamento / cpi : null,
+  };
+}
+
+/** Verde a partir de 0,95; amarelo de 0,85; abaixo disso, vermelho. */
+export function semaforoIndice(v: number | null): Semaforo | null {
+  if (v === null) return null;
+  if (v >= 0.95) return "verde";
+  if (v >= 0.85) return "amarelo";
+  return "vermelho";
+}

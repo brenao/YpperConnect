@@ -15,6 +15,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { importarCronogramaFn } from "@/services/projetos.functions";
 import { lerCsvCronograma, MODELO_CSV, type LeituraCsv } from "@/services/importar-cronograma";
+import { msProjectParaCsv, pareceMsProject } from "@/services/importar-msproject";
 import { cn } from "@/lib/utils";
 
 /**
@@ -94,6 +95,42 @@ export function DialogoImportarCsv({
     }
 
     setNomeArquivo(file.name);
+
+    // .mpp é binário: o Project precisa salvar como XML antes.
+    if (/\.mpp$/i.test(file.name)) {
+      setCsv(null);
+      setLeitura({
+        linhas: [],
+        erros: [
+          {
+            linha: null,
+            mensagem:
+              "O arquivo .mpp não pode ser lido direto. No MS Project, use Arquivo › Salvar como › XML e importe o arquivo .xml.",
+          },
+        ],
+        avisos: [],
+      });
+      return;
+    }
+
+    // XML do MS Project vira o mesmo CSV: mesma conferência, mesma gravação.
+    if (pareceMsProject(file.name, texto)) {
+      const r = msProjectParaCsv(texto);
+      if (!r.csv) {
+        setCsv(null);
+        setLeitura({
+          linhas: [],
+          erros: [{ linha: null, mensagem: r.erro ?? "Arquivo inválido." }],
+          avisos: [],
+        });
+        return;
+      }
+      const leituraCsv = lerCsvCronograma(r.csv);
+      setCsv(r.csv);
+      setLeitura({ ...leituraCsv, avisos: [...r.avisos, ...leituraCsv.avisos] });
+      return;
+    }
+
     setCsv(texto);
     setLeitura(lerCsvCronograma(texto));
   }
@@ -120,7 +157,7 @@ export function DialogoImportarCsv({
     >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2">
-          <Upload className="size-4" /> Importar CSV
+          <Upload className="size-4" /> Importar cronograma
         </Button>
       </DialogTrigger>
 
@@ -128,8 +165,9 @@ export function DialogoImportarCsv({
         <DialogHeader>
           <DialogTitle>Importar cronograma</DialogTitle>
           <DialogDescription>
-            Um CSV com uma tarefa por linha. A coluna <strong>Nivel</strong> monta a hierarquia:
-            nível 2 vira subtarefa da última linha de nível 1 acima dela.
+            Um CSV com uma tarefa por linha ou o XML do MS Project (Arquivo › Salvar como › XML). No
+            CSV, a coluna <strong>Nivel</strong> monta a hierarquia: nível 2 vira subtarefa da
+            última linha de nível 1 acima dela.
           </DialogDescription>
         </DialogHeader>
 
@@ -164,13 +202,13 @@ export function DialogoImportarCsv({
             ) : (
               <>
                 <p className="text-sm">Arraste o arquivo aqui ou clique para escolher</p>
-                <p className="text-xs text-muted-foreground">Arquivo .csv</p>
+                <p className="text-xs text-muted-foreground">Arquivo .csv ou .xml do MS Project</p>
               </>
             )}
             <input
               ref={entrada}
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,text/csv,.xml,text/xml,application/xml,.mpp"
               className="hidden"
               onChange={(e) => void receber(e.target.files?.[0])}
             />
