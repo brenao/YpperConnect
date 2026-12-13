@@ -18,6 +18,10 @@ export interface Empresa {
   criadoEm: string;
   usuarios: number;
   chamados: number;
+  /** Entrada mais recente entre os usuários ativos (null = ninguém entrou). */
+  ultimoAcesso: string | null;
+  /** Quantos usuários ativos já entraram alguma vez. */
+  usuariosAcessaram: number;
 }
 
 export interface ResumoEmpresa {
@@ -52,6 +56,8 @@ export async function listarEmpresas(ctx: ContextoUsuario): Promise<Empresa[]> {
     criadoEm: e["criado_em"] as string,
     usuarios: Number(e["usuarios"]),
     chamados: Number(e["chamados"]),
+    ultimoAcesso: (e["ultimo_acesso"] as string | null) ?? null,
+    usuariosAcessaram: Number(e["usuarios_acessaram"] ?? 0),
   }));
 }
 

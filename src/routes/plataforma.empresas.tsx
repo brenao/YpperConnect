@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Loader2, Mail, Plus, Trash2 } from "lucide-react";
+import {
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Mail,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
 import { Button } from "@/components/ui/button";
@@ -19,6 +28,7 @@ import { ConfirmarExclusao } from "@/views/confirmar-exclusao";
 import { DialogLink } from "@/views/dialog-link";
 import { sessaoFn } from "@/services/sessao.functions";
 import { cnpjValido, somenteDigitos } from "@/lib/documento";
+import { cn } from "@/lib/utils";
 import {
   criarEmpresaFn,
   atualizarEmpresaFn,
@@ -384,6 +394,32 @@ function DialogEditarEmpresa({
   );
 }
 
+const POR_PAGINA = 10;
+
+/**
+ * Bolinha verde: alguém da empresa já entrou (com a data do último
+ * acesso e quantos entraram). Vermelha: ninguém entrou ainda.
+ */
+function SinalAcesso({ empresa: e }: { empresa: Empresa }) {
+  const entrou = e.ultimoAcesso !== null;
+  const quando = entrou ? new Date(e.ultimoAcesso as string) : null;
+  const detalhe = `${e.usuariosAcessaram} de ${e.usuarios} ${e.usuarios === 1 ? "usuário entrou" : "usuários entraram"}`;
+  return (
+    <span className="flex items-center gap-2" title={detalhe}>
+      <span
+        className={cn("size-2.5 shrink-0 rounded-full", entrou ? "bg-success" : "bg-destructive")}
+        aria-hidden
+      />
+      <span className={entrou ? "" : "text-muted-foreground"}>
+        {quando
+          ? quando.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+          : "Nunca entrou"}
+      </span>
+      <span className="sr-only">({detalhe})</span>
+    </span>
+  );
+}
+
 function Empresas() {
   const qc = useQueryClient();
   const erro = useErro();
@@ -398,6 +434,22 @@ function Empresas() {
 
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<Empresa | null>(null);
+
+  // Busca e paginação (no navegador: a lista inteira já vem do servidor).
+  const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const termo = busca.trim().toLowerCase();
+  const digitos = somenteDigitos(busca);
+  const filtradas = (empresas.data ?? []).filter(
+    (e) =>
+      !termo ||
+      e.nome.toLowerCase().includes(termo) ||
+      e.slug.includes(termo) ||
+      (digitos.length >= 3 && (e.cnpj ?? "").includes(digitos)),
+  );
+  const totalPaginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const visiveis = filtradas.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
   const [link, setLink] = useState<{ url: string; titulo: string } | null>(null);
 
   // Exclusão: confirmação com resumo do que a empresa tem, e o endereço
@@ -459,90 +511,161 @@ function Empresas() {
           Não foi possível carregar: {empresas.error.message}
         </p>
       ) : (
-        <div className="panel overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-4 py-2 font-medium">Empresa</th>
-                  <th className="px-4 py-2 font-medium">Identificador</th>
-                  <th className="px-4 py-2 font-medium">CNPJ</th>
-                  <th className="px-4 py-2 font-medium">Usuários</th>
-                  <th className="px-4 py-2 font-medium">Chamados</th>
-                  <th className="px-4 py-2 font-medium">Criada em</th>
-                  <th className="px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {(empresas.data ?? []).map((e) => (
-                  <tr
-                    key={e.id}
-                    className="cursor-pointer border-b border-border/60 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
-                    tabIndex={0}
-                    title="Editar empresa"
-                    onClick={() => setEditando(e)}
-                    onKeyDown={(ev) => {
-                      if (ev.key === "Enter" || ev.key === " ") {
-                        ev.preventDefault();
-                        setEditando(e);
-                      }
-                    }}
-                  >
-                    <td className="px-4 py-2">
-                      <span className="flex items-center gap-2">
-                        <Building2 className="size-4 text-muted-foreground" />
-                        {e.nome}
-                        {e.id === sessao.data?.tenant?.id ? (
-                          <span className="text-[11px] text-muted-foreground">(atual)</span>
-                        ) : null}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{e.slug}</td>
-                    <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
-                      {e.cnpj ? formatarCnpj(e.cnpj) : "—"}
-                    </td>
-                    <td className="px-4 py-2">{e.usuarios}</td>
-                    <td className="px-4 py-2">{e.chamados}</td>
-                    <td className="px-4 py-2 text-muted-foreground">
-                      {new Date(e.criadoEm).toLocaleDateString("pt-BR")}
-                    </td>
-                    <td className="px-4 py-2">
-                      {/* Ações da linha não abrem a edição. */}
-                      <span
-                        className="flex justify-end gap-1"
-                        onClick={(ev) => ev.stopPropagation()}
-                        onKeyDown={(ev) => ev.stopPropagation()}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-7 text-muted-foreground"
-                          title="Reenviar acesso ao administrador"
-                          disabled={reenviar.isPending}
-                          onClick={() => reenviar.mutate(e.id)}
-                        >
-                          {reenviar.isPending && reenviar.variables === e.id ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                          ) : (
-                            <Mail className="size-3.5" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          title="Excluir"
-                          disabled={excluir.isPending}
-                          onClick={() => setExcluindo(e)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </span>
-                    </td>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-56 flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                value={busca}
+                onChange={(ev) => {
+                  setBusca(ev.target.value);
+                  setPagina(1);
+                }}
+                placeholder="Buscar por nome, identificador ou CNPJ"
+                aria-label="Buscar empresa"
+                className="pl-8"
+              />
+            </div>
+            <p className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-success" aria-hidden /> já entrou
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-destructive" aria-hidden /> nunca entrou
+              </span>
+            </p>
+          </div>
+          <div className="panel overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <th className="px-4 py-2 font-medium">Empresa</th>
+                    <th className="px-4 py-2 font-medium">Identificador</th>
+                    <th className="px-4 py-2 font-medium">CNPJ</th>
+                    <th className="px-4 py-2 font-medium">Usuários</th>
+                    <th className="px-4 py-2 font-medium">Chamados</th>
+                    <th className="px-4 py-2 font-medium">Criada em</th>
+                    <th className="px-4 py-2 font-medium">Último acesso</th>
+                    <th className="px-4 py-2" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {visiveis.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                        Nenhuma empresa encontrada.
+                      </td>
+                    </tr>
+                  ) : null}
+                  {visiveis.map((e) => (
+                    <tr
+                      key={e.id}
+                      className="cursor-pointer border-b border-border/60 hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                      tabIndex={0}
+                      title="Editar empresa"
+                      onClick={() => setEditando(e)}
+                      onKeyDown={(ev) => {
+                        if (ev.key === "Enter" || ev.key === " ") {
+                          ev.preventDefault();
+                          setEditando(e);
+                        }
+                      }}
+                    >
+                      <td className="px-4 py-2">
+                        <span className="flex items-center gap-2">
+                          <Building2 className="size-4 text-muted-foreground" />
+                          {e.nome}
+                          {e.id === sessao.data?.tenant?.id ? (
+                            <span className="text-[11px] text-muted-foreground">(atual)</span>
+                          ) : null}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
+                        {e.slug}
+                      </td>
+                      <td className="px-4 py-2 font-mono text-xs text-muted-foreground">
+                        {e.cnpj ? formatarCnpj(e.cnpj) : "—"}
+                      </td>
+                      <td className="px-4 py-2">{e.usuarios}</td>
+                      <td className="px-4 py-2">{e.chamados}</td>
+                      <td className="px-4 py-2 text-muted-foreground">
+                        {new Date(e.criadoEm).toLocaleDateString("pt-BR")}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2">
+                        <SinalAcesso empresa={e} />
+                      </td>
+                      <td className="px-4 py-2">
+                        {/* Ações da linha não abrem a edição. */}
+                        <span
+                          className="flex justify-end gap-1"
+                          onClick={(ev) => ev.stopPropagation()}
+                          onKeyDown={(ev) => ev.stopPropagation()}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground"
+                            title="Reenviar acesso ao administrador"
+                            disabled={reenviar.isPending}
+                            onClick={() => reenviar.mutate(e.id)}
+                          >
+                            {reenviar.isPending && reenviar.variables === e.id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Mail className="size-3.5" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            title="Excluir"
+                            disabled={excluir.isPending}
+                            onClick={() => setExcluindo(e)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {filtradas.length > POR_PAGINA ? (
+              <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+                <span>
+                  {(paginaAtual - 1) * POR_PAGINA + 1}–
+                  {Math.min(paginaAtual * POR_PAGINA, filtradas.length)} de {filtradas.length}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label="Página anterior"
+                    disabled={paginaAtual <= 1}
+                    onClick={() => setPagina(paginaAtual - 1)}
+                  >
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                  <span className="px-1">
+                    Página {paginaAtual} de {totalPaginas}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label="Próxima página"
+                    disabled={paginaAtual >= totalPaginas}
+                    onClick={() => setPagina(paginaAtual + 1)}
+                  >
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </span>
+              </div>
+            ) : null}
           </div>
         </div>
       )}
