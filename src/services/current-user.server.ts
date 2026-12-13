@@ -399,10 +399,13 @@ export async function confirmarLink(
   if (!error) return { erro: null };
   if (error.code === "otp_expired") {
     return {
-      erro: 'Este link expirou ou já foi usado. Peça um novo em "Esqueci minha senha", na tela de login.',
+      erro: "Este link expirou ou já foi usado. Peça um link novo: ele chega no seu e-mail em instantes.",
     };
   }
-  return { erro: error.message };
+  console.error("[confirmar-link]", error.code, error.message);
+  return {
+    erro: "Este link não é mais válido. Peça um link novo: ele chega no seu e-mail em instantes.",
+  };
 }
 
 export async function definirSenha(senha: string): Promise<{ erro: string | null }> {
