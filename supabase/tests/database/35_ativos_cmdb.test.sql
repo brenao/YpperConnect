@@ -51,7 +51,7 @@ select pg_temp.como('00000000-0000-0000-0000-0000000035cc');
 select lives_ok($$insert into public.ativos (tenant_id, nome, tipo, categoria, patrimonio, numero_serie,
                                              garantia_ate, responsavel_id)
                   select alfa, 'Notebook Dell Latitude', 'hardware', 'Notebook', 'PAT-001', 'SN123',
-                         current_date + 30, '00000000-0000-0000-0000-0000000035dd' from t$$,
+                         (now() at time zone 'America/Sao_Paulo')::date + 30, '00000000-0000-0000-0000-0000000035dd' from t$$,
                 'Analista de TI cadastra ativo');
 -- 2
 select is((select codigo from public.ativos where patrimonio = 'PAT-001'), 'ATV-1000',
@@ -65,7 +65,7 @@ select throws_ok($$insert into public.ativos (tenant_id, nome, tipo) select alfa
                  '23514', null, 'Tipo fora da lista e recusado');
 -- 5
 select lives_ok($$insert into public.ativos (tenant_id, nome, tipo, vencimento, quantidade_licencas)
-                  select alfa, 'Microsoft 365 Business', 'licenca', current_date + 7, 25 from t$$,
+                  select alfa, 'Microsoft 365 Business', 'licenca', (now() at time zone 'America/Sao_Paulo')::date + 7, 25 from t$$,
                 'Licenca com quantidade e vencimento');
 -- 6
 select throws_ok($$update public.ativos set numero = 1 where patrimonio = 'PAT-001'$$,
