@@ -70,6 +70,17 @@ function mascaraCnpj(valor: string): string {
     .replace(/(\d{4})(\d)/, "$1-$2");
 }
 
+/** (11) 99999-9999 ou (11) 9999-9999 enquanto digita. */
+function mascaraTelefone(valor: string): string {
+  const d = somenteDigitos(valor)
+    .replace(/^55(?=\d{10,11}$)/, "")
+    .slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
 function Opcoes<T extends string>({
   nome,
   opcoes,
@@ -243,7 +254,9 @@ function SolicitarAcesso() {
                     type="tel"
                     autoComplete="tel"
                     value={telefone}
-                    onChange={(e) => setTelefone(e.target.value.slice(0, 30))}
+                    inputMode="tel"
+                    placeholder="(00) 00000-0000"
+                    onChange={(e) => setTelefone(mascaraTelefone(e.target.value))}
                   />
                 </Campo>
               </div>
