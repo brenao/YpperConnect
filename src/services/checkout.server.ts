@@ -1,5 +1,6 @@
 import { getCookie, getRequest, setCookie } from "@tanstack/react-start/server";
 import { VERSAO_TERMOS } from "@/models/termos";
+import type { Faixa } from "@/models/faixas-preco";
 import { asaas } from "@/integrations/gateway/asaas.server";
 import type { SplitGateway } from "@/integrations/gateway/tipos";
 import { ErroDominio } from "@/repositories/tipos";
@@ -61,16 +62,18 @@ export async function planosPublicos(): Promise<{
   planos: PlanoPublico[];
   addonIa: { anualCentavos: number; mensalCentavos: number };
   parametros: { diasTeste: number; diasGratisAnual: number; mesesDescontoCupom: number };
+  faixas: Faixa[];
 }> {
   const sb = await admin();
-  const [p, a, c] = await Promise.all([
-    // Só os pagos: o plano grátis tem caminho próprio na contratação.
+  const [p, a, c, f] = await Promise.all([
+    // Só os pagos (o plano grátis foi encerrado para novas contas).
     sb.from("planos").select("*").eq("ativo", true).gt("preco_mensal_centavos", 0).order("ordem"),
     sb.from("planos_addons").select("*").eq("codigo", "ia").single(),
     sb
       .from("parametros_comerciais")
       .select("dias_teste, dias_gratis_anual, meses_desconto_cupom")
       .single(),
+    sb.from("faixas_preco").select("ate, desconto_pct").order("ordem"),
   ]);
   if (p.error) throw new Error(p.error.message);
   return {
@@ -92,6 +95,10 @@ export async function planosPublicos(): Promise<{
       diasGratisAnual: Number(c.data?.dias_gratis_anual ?? 60),
       mesesDescontoCupom: Number(c.data?.meses_desconto_cupom ?? 12),
     },
+    faixas: (f.data ?? []).map((x) => ({
+      ate: x.ate === null ? null : Number(x.ate),
+      descontoPct: Number(x.desconto_pct),
+    })),
   };
 }
 
@@ -109,8 +116,6 @@ export interface DadosCheckout {
   cupom?: string | undefined;
   /** Marcou "Li e aceito os Termos de uso e a Política de privacidade". */
   aceiteTermos: true;
-  /** Plano grátis: ITSM Essencial para até 2 analistas, sem cobrança. */
-  gratis?: boolean | undefined;
 }
 
 /** IP e navegador de quem contrata, para o registro do aceite. */
@@ -167,7 +172,7 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
   if (documento.length !== 11 && documento.length !== 14) {
     throw new ErroDominio("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).");
   }
-  if (!d.gratis && d.usuarios < 3) throw new ErroDominio("O mínimo é de 3 usuários pagantes.");
+  if (d.usuarios < 3) throw new ErroDominio("O mínimo é de 3 usuários pagantes.");
   if (d.aceiteTermos !== true) {
     throw new ErroDominio("Aceite os Termos de uso e a Política de privacidade.");
   }
@@ -188,42 +193,6 @@ export async function criarCheckout(d: DadosCheckout): Promise<{ email: string }
 
   const { prepararConta } = await import("@/repositories/usuarios.repo");
   const conta = await prepararConta(d.email, d.nome);
-
-  if (d.gratis) {
-    // Sem cupom, sem indicação e sem gateway: não há cobrança.
-    const { data: tenantGratis, error: erroGratis } = await sb.rpc(
-      "checkout_criar_empresa_gratis",
-      {
-        p_nome: d.empresa.trim(),
-        p_slug: slug,
-        p_admin: conta.id,
-        p_versao_termos: VERSAO_TERMOS,
-        p_ip: origem.ip,
-        p_user_agent: origem.userAgent,
-        p_documento: documento,
-      },
-    );
-    if (erroGratis) {
-      if (erroGratis.code === "23505")
-        throw new ErroDominio(
-          erroGratis.message.includes("ux_tenants_cnpj")
-            ? CNPJ_EM_USO
-            : "Esse identificador já está em uso. Escolha outro.",
-        );
-      // CPF/CNPJ que já tem conta grátis.
-      if (erroGratis.code === "22023") throw new ErroDominio(erroGratis.message);
-      throw new Error(erroGratis.message);
-    }
-    await enviarBoasVindas(sb, {
-      tenantId: tenantGratis as string,
-      conta,
-      empresa: d.empresa,
-      email: d.email,
-      nome: d.nome,
-      plano: "com o plano grátis do ITSM para até 2 analistas",
-    });
-    return { email: d.email.trim().toLowerCase() };
-  }
 
   const { data: tenantId, error } = await sb.rpc("checkout_criar_empresa", {
     p_nome: d.empresa.trim(),

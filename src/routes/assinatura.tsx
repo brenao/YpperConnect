@@ -51,7 +51,7 @@ function mensagem(p: SituacaoPlano): string {
     return "Há um pagamento pendente. Regularize para evitar o modo somente leitura.";
   }
   if (p.maxUsuarios !== null) {
-    return `Plano grátis: até ${p.maxUsuarios} analistas, sem prazo e sem cobrança. Para mais analistas, IA ou Projetos, mude de plano.`;
+    return `Plano grátis (descontinuado para novas contas): até ${p.maxUsuarios} analistas. Para mais analistas, IA ou Projetos, mude de plano.`;
   }
   return "Sua assinatura está em dia.";
 }

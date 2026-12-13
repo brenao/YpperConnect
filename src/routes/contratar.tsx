@@ -8,6 +8,7 @@ import { mensagemErro } from "@/lib/mensagem-erro";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { criarCheckoutFn, planosPublicosFn, validarCupomFn } from "@/services/checkout.functions";
+import { linhasFaixas, rotuloFaixa, totalPorFaixas } from "@/models/faixas-preco";
 
 /**
  * Contratação pública. Segue o visual do site institucional (tema claro,
@@ -15,7 +16,6 @@ import { criarCheckoutFn, planosPublicosFn, validarCupomFn } from "@/services/ch
  *
  * O site manda a escolha pela URL:
  *   /contratar?modulo=suite&nivel=pro&ciclo=anual&usuarios=5&ia=1&cupom=NOME20
- *   /contratar?plano=gratis   (ITSM Grátis: até 2 analistas, sem cobrança)
  * Todos os parâmetros são opcionais.
  */
 
@@ -35,7 +35,6 @@ interface BuscaContratar {
   ciclo?: Ciclo | undefined;
   usuarios?: number | undefined;
   ia?: boolean | undefined;
-  plano?: "gratis" | undefined;
 }
 
 const um = <T extends string>(v: unknown, opcoes: readonly T[]): T | undefined =>
@@ -59,7 +58,6 @@ export const Route = createFileRoute("/contratar")({
       usuarios:
         Number.isFinite(qtd) && qtd > 0 ? Math.min(500, Math.max(3, Math.round(qtd))) : undefined,
       ia: ia === true || ia === 1 || ia === "1" || ia === "true" ? true : undefined,
-      plano: s["plano"] === "gratis" ? "gratis" : undefined,
     };
   },
   component: Contratar,
@@ -84,10 +82,6 @@ function sugerirSlug(nome: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 50);
 }
-
-/** Plano grátis (catálogo do banco: planos.max_usuarios). */
-const PLANO_GRATIS = "itsm_gratis";
-const MAX_GRATIS = 2;
 
 const MODULOS: { id: Modulo; nome: string; resumo: string }[] = [
   { id: "itsm", nome: "ITSM", resumo: "Chamados, SLA, catálogo e base de conhecimento" },
@@ -202,8 +196,6 @@ function Contratar() {
     search.ia === true && (search.nivel ?? "pro") === "essencial",
   );
   const [aceite, setAceite] = useState(false);
-  // Plano grátis: ITSM Essencial para até 2 analistas, sem IA e sem cobrança.
-  const [gratis, setGratis] = useState(search.plano === "gratis");
   const [f, setF] = useState({ empresa: "", slug: "", nome: "", email: "", cpfCnpj: "" });
   const [slugEditado, setSlugEditado] = useState(false);
   const [enviadoPara, setEnviadoPara] = useState<string | null>(null);
@@ -247,13 +239,24 @@ function Contratar() {
   const qtd = Math.max(usuarios, 3);
   const comIa = nivel === "pro" || addonIa;
 
-  // Mesma conta do banco (valor_mensal_assinatura). Descontos não somam:
+  // Mesma conta do banco (valor_mensal_assinatura), com as faixas de
+  // usuários. Descontos não somam:
   // no anual vale o maior entre o preço anual e o cupom sobre o mensal.
+  const faixas = planos.data?.faixas ?? [];
   const precos = useMemo(() => {
     if (!plano || !planos.data) return { cheio: 0, final: 0, vale: "nenhum" as const };
     const ia = addonIa && !plano.iaIncluida;
-    const mensal = qtd * (plano.mensalCentavos + (ia ? planos.data.addonIa.mensalCentavos : 0));
-    const anual = qtd * (plano.anualCentavos + (ia ? planos.data.addonIa.anualCentavos : 0));
+    const fx = planos.data.faixas;
+    const mensal = totalPorFaixas(
+      qtd,
+      plano.mensalCentavos + (ia ? planos.data.addonIa.mensalCentavos : 0),
+      fx,
+    );
+    const anual = totalPorFaixas(
+      qtd,
+      plano.anualCentavos + (ia ? planos.data.addonIa.anualCentavos : 0),
+      fx,
+    );
     const comCupom = (mensal * (100 - descontoPct)) / 100;
     if (ciclo === "anual") {
       return comCupom >= anual
@@ -265,11 +268,21 @@ function Contratar() {
       : { cheio: mensal, final: mensal, vale: "nenhum" as const };
   }, [plano, planos.data, ciclo, qtd, addonIa, descontoPct]);
 
-  /** Preço por usuário de um módulo, no nível e ciclo escolhidos (cards). */
+  /** Preço por usuário (1ª faixa) de um módulo, no nível e ciclo escolhidos (cards). */
   const precoModulo = (m: Modulo) => {
     const p = planos.data?.planos.find((x) => x.modulo === m && x.nivel === nivel);
     return p ? (ciclo === "anual" ? p.anualCentavos : p.mensalCentavos) : null;
   };
+
+  const unitEscolhido = plano
+    ? (ciclo === "anual" ? plano.anualCentavos : plano.mensalCentavos) +
+      (addonIa && !plano.iaIncluida && planos.data
+        ? ciclo === "anual"
+          ? planos.data.addonIa.anualCentavos
+          : planos.data.addonIa.mensalCentavos
+        : 0)
+    : 0;
+  const linhas = linhasFaixas(qtd, unitEscolhido, faixas);
 
   const faltando = [
     !f.empresa.trim() && "nome da empresa",
@@ -283,38 +296,23 @@ function Contratar() {
   const contratar = useMutation({
     mutationFn: () =>
       criarCheckoutFn({
-        data: gratis
-          ? {
-              ...f,
-              plano: PLANO_GRATIS,
-              ciclo: "mensal" as const,
-              usuarios: MAX_GRATIS,
-              addonIa: false,
-              gratis: true,
-              aceiteTermos: true as const,
-            }
-          : {
-              ...f,
-              plano: plano!.codigo,
-              ciclo,
-              usuarios: qtd,
-              addonIa: addonIa && nivel === "essencial",
-              ...(cupomOk?.codigo ? { cupom: cupomOk.codigo } : {}),
-              aceiteTermos: true as const,
-            },
+        data: {
+          ...f,
+          plano: plano!.codigo,
+          ciclo,
+          usuarios: qtd,
+          addonIa: addonIa && nivel === "essencial",
+          ...(cupomOk?.codigo ? { cupom: cupomOk.codigo } : {}),
+          aceiteTermos: true as const,
+        },
       }),
     onSuccess: (r) => setEnviadoPara(r.email),
     onError: (e: Error) =>
       toast.error("Não foi possível concluir", { description: mensagemErro(e) }),
   });
 
-  const podeEnviar = gratis
-    ? !contratar.isPending && faltando.length === 0
-    : !contratar.isPending &&
-      !!plano &&
-      faltando.length === 0 &&
-      !conferindoCupom &&
-      !cupomRecusado;
+  const podeEnviar =
+    !contratar.isPending && !!plano && faltando.length === 0 && !conferindoCupom && !cupomRecusado;
 
   return (
     // Tema claro só nesta tela: as variáveis de cor da classe .light valem para tudo abaixo.
@@ -344,9 +342,7 @@ function Contratar() {
             <p className="mt-3 text-muted-foreground">
               Enviamos para <strong className="text-foreground">{enviadoPara}</strong> o link para
               definir sua senha.{" "}
-              {gratis
-                ? `Seu plano grátis vale para até ${MAX_GRATIS} analistas, sem prazo e sem cobrança.`
-                : `Seus ${diasTeste} dias de teste grátis já começaram; a primeira cobrança só vence no fim do teste.`}
+              {`Seus ${diasTeste} dias de teste grátis já começaram; a primeira cobrança só vence no fim do teste.`}
             </p>
             <p className="mt-6 text-sm text-muted-foreground">
               Não recebeu? Confira a caixa de spam.
@@ -357,7 +353,7 @@ function Contratar() {
             <div className="max-w-2xl">
               <p className="text-[15px] text-primary">Contratação</p>
               <h1 className="mt-2 text-4xl font-medium tracking-[-0.035em] sm:text-5xl">
-                {gratis ? "Comece grátis" : `Comece seus ${diasTeste} dias grátis`}
+                {`Comece seus ${diasTeste} dias grátis`}
               </h1>
               <p className="mt-4 text-lg text-muted-foreground">
                 Você paga só por quem atende chamados ou gerencia projetos. Quem só abre chamados
@@ -376,161 +372,173 @@ function Contratar() {
             ) : (
               <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
                 <div className="space-y-6">
-                  {gratis ? (
-                    <Etapa n={1} titulo="Plano grátis">
-                      <div className="rounded-2xl border border-primary bg-primary/[0.06] p-5 ring-1 ring-primary">
-                        <p className="text-lg font-medium">ITSM Grátis</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Chamados, SLA, catálogo e base de conhecimento para até {MAX_GRATIS}{" "}
-                          analistas. Sem IA, sem prazo e sem cobrança. Solicitantes ilimitados.
+                  <Etapa n={1} titulo="Escolha o plano">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {MODULOS.map((m) => {
+                        const preco = precoModulo(m.id);
+                        const ativo = modulo === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            aria-pressed={ativo}
+                            onClick={() => setModulo(m.id)}
+                            className={cn(
+                              "relative rounded-2xl border p-5 text-left transition-colors",
+                              ativo
+                                ? "border-primary bg-primary/[0.06] ring-1 ring-primary"
+                                : "border-border hover:border-muted-foreground/40",
+                            )}
+                          >
+                            {m.id === "suite" ? (
+                              <span className="absolute right-4 top-4 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
+                                Mais completo
+                              </span>
+                            ) : null}
+                            <p className="text-lg font-medium">{m.nome}</p>
+                            <p className="mt-1 min-h-10 text-sm text-muted-foreground">
+                              {m.resumo}
+                            </p>
+                            {preco !== null ? (
+                              <p className="mt-4 font-mono text-sm">
+                                <span className="text-xl font-medium">{reais(preco)}</span>
+                                <span className="text-muted-foreground"> /usuário/mês</span>
+                              </p>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <Pilulas
+                        rotulo="Nível do plano"
+                        valor={nivel}
+                        onChange={(n) => {
+                          setNivel(n);
+                          if (n === "pro") setAddonIa(false);
+                        }}
+                        opcoes={[
+                          { id: "essencial", texto: "Essencial" },
+                          { id: "pro", texto: "Pro", extra: "com IA" },
+                        ]}
+                      />
+                      <Pilulas
+                        rotulo="Forma de pagamento"
+                        valor={ciclo}
+                        onChange={setCiclo}
+                        opcoes={[
+                          {
+                            id: "anual",
+                            texto: "Anual",
+                            extra: `${diasGratisAnual} dias grátis`,
+                          },
+                          { id: "mensal", texto: "Mensal" },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <p className="text-sm font-medium" id="rotulo-usuarios">
+                          Usuários pagantes{" "}
+                          <span className="font-normal text-muted-foreground">(mínimo 3)</span>
                         </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            aria-label="Diminuir usuários"
+                            onClick={() => setUsuarios((u) => Math.max(3, u - 1))}
+                            className="grid size-12 place-items-center rounded-xl border border-border bg-card hover:border-muted-foreground/40"
+                          >
+                            <Minus className="size-4" />
+                          </button>
+                          <input
+                            id="usuarios"
+                            aria-labelledby="rotulo-usuarios"
+                            type="number"
+                            inputMode="numeric"
+                            min={3}
+                            max={500}
+                            value={usuarios}
+                            onChange={(e) =>
+                              setUsuarios(Math.min(500, Math.max(3, Number(e.target.value) || 3)))
+                            }
+                            className={cn(campo, "w-24 text-center font-mono")}
+                          />
+                          <button
+                            type="button"
+                            aria-label="Aumentar usuários"
+                            onClick={() => setUsuarios((u) => Math.min(500, u + 1))}
+                            className="grid size-12 place-items-center rounded-xl border border-border bg-card hover:border-muted-foreground/40"
+                          >
+                            <Plus className="size-4" />
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setGratis(false)}
-                        className="mt-4 text-sm font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        Precisa de mais analistas, IA ou Projetos? Ver planos pagos
-                      </button>
-                    </Etapa>
-                  ) : (
-                    <Etapa n={1} titulo="Escolha o plano">
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        {MODULOS.map((m) => {
-                          const preco = precoModulo(m.id);
-                          const ativo = modulo === m.id;
-                          return (
-                            <button
-                              key={m.id}
-                              type="button"
-                              aria-pressed={ativo}
-                              onClick={() => setModulo(m.id)}
+                      {nivel === "essencial" && planos.data ? (
+                        <label className="flex cursor-pointer items-start gap-3 self-end rounded-2xl border border-border p-4 hover:border-muted-foreground/40">
+                          <Checkbox
+                            checked={addonIa}
+                            onCheckedChange={(v) => setAddonIa(v === true)}
+                            className="mt-0.5"
+                          />
+                          <span className="text-sm">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <Sparkles className="size-4 text-primary" /> Adicionar BeagleOne IA
+                            </span>
+                            <span className="text-muted-foreground">
+                              +
+                              {reais(
+                                ciclo === "anual"
+                                  ? planos.data.addonIa.anualCentavos
+                                  : planos.data.addonIa.mensalCentavos,
+                              )}{" "}
+                              /usuário/mês
+                            </span>
+                          </span>
+                        </label>
+                      ) : null}
+                    </div>
+                    {linhas.length > 1 ? (
+                      <div className="mt-6 rounded-2xl border border-border p-4">
+                        <p className="text-sm font-medium">
+                          Preço por faixa{" "}
+                          <span className="font-normal text-muted-foreground">
+                            (quanto mais usuários, menor o preço de cada novo usuário)
+                          </span>
+                        </p>
+                        <ul className="mt-3 grid gap-2 sm:grid-cols-4">
+                          {linhas.map((l) => (
+                            <li
+                              key={l.de}
                               className={cn(
-                                "relative rounded-2xl border p-5 text-left transition-colors",
-                                ativo
-                                  ? "border-primary bg-primary/[0.06] ring-1 ring-primary"
-                                  : "border-border hover:border-muted-foreground/40",
+                                "rounded-xl border px-3 py-2.5",
+                                l.usuarios > 0
+                                  ? "border-primary/50 bg-primary/[0.06]"
+                                  : "border-border",
                               )}
                             >
-                              {m.id === "suite" ? (
-                                <span className="absolute right-4 top-4 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
-                                  Mais completo
-                                </span>
-                              ) : null}
-                              <p className="text-lg font-medium">{m.nome}</p>
-                              <p className="mt-1 min-h-10 text-sm text-muted-foreground">
-                                {m.resumo}
+                              <p className="text-xs text-muted-foreground">
+                                {rotuloFaixa(l)} usuários
                               </p>
-                              {preco !== null ? (
-                                <p className="mt-4 font-mono text-sm">
-                                  <span className="text-xl font-medium">{reais(preco)}</span>
-                                  <span className="text-muted-foreground"> /usuário/mês</span>
-                                </p>
-                              ) : null}
-                            </button>
-                          );
-                        })}
+                              <p className="mt-0.5 font-mono text-sm font-medium">
+                                {reais(l.unitCentavos)}
+                                <span className="font-sans text-xs font-normal text-muted-foreground">
+                                  {" "}
+                                  /usuário
+                                </span>
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {l.descontoPct > 0 ? `−${l.descontoPct}%` : "preço cheio"}
+                                {l.usuarios > 0 ? ` · ${l.usuarios} aqui` : ""}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-
-                      <div className="mt-6 flex flex-wrap items-center gap-3">
-                        <Pilulas
-                          rotulo="Nível do plano"
-                          valor={nivel}
-                          onChange={(n) => {
-                            setNivel(n);
-                            if (n === "pro") setAddonIa(false);
-                          }}
-                          opcoes={[
-                            { id: "essencial", texto: "Essencial" },
-                            { id: "pro", texto: "Pro", extra: "com IA" },
-                          ]}
-                        />
-                        <Pilulas
-                          rotulo="Forma de pagamento"
-                          valor={ciclo}
-                          onChange={setCiclo}
-                          opcoes={[
-                            {
-                              id: "anual",
-                              texto: "Anual",
-                              extra: `${diasGratisAnual} dias grátis`,
-                            },
-                            { id: "mensal", texto: "Mensal" },
-                          ]}
-                        />
-                      </div>
-
-                      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <p className="text-sm font-medium" id="rotulo-usuarios">
-                            Usuários pagantes{" "}
-                            <span className="font-normal text-muted-foreground">(mínimo 3)</span>
-                          </p>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              aria-label="Diminuir usuários"
-                              onClick={() => setUsuarios((u) => Math.max(3, u - 1))}
-                              className="grid size-12 place-items-center rounded-xl border border-border bg-card hover:border-muted-foreground/40"
-                            >
-                              <Minus className="size-4" />
-                            </button>
-                            <input
-                              id="usuarios"
-                              aria-labelledby="rotulo-usuarios"
-                              type="number"
-                              inputMode="numeric"
-                              min={3}
-                              max={500}
-                              value={usuarios}
-                              onChange={(e) =>
-                                setUsuarios(Math.min(500, Math.max(3, Number(e.target.value) || 3)))
-                              }
-                              className={cn(campo, "w-24 text-center font-mono")}
-                            />
-                            <button
-                              type="button"
-                              aria-label="Aumentar usuários"
-                              onClick={() => setUsuarios((u) => Math.min(500, u + 1))}
-                              className="grid size-12 place-items-center rounded-xl border border-border bg-card hover:border-muted-foreground/40"
-                            >
-                              <Plus className="size-4" />
-                            </button>
-                          </div>
-                        </div>
-                        {nivel === "essencial" && planos.data ? (
-                          <label className="flex cursor-pointer items-start gap-3 self-end rounded-2xl border border-border p-4 hover:border-muted-foreground/40">
-                            <Checkbox
-                              checked={addonIa}
-                              onCheckedChange={(v) => setAddonIa(v === true)}
-                              className="mt-0.5"
-                            />
-                            <span className="text-sm">
-                              <span className="flex items-center gap-1.5 font-medium">
-                                <Sparkles className="size-4 text-primary" /> Adicionar BeagleOne IA
-                              </span>
-                              <span className="text-muted-foreground">
-                                +
-                                {reais(
-                                  ciclo === "anual"
-                                    ? planos.data.addonIa.anualCentavos
-                                    : planos.data.addonIa.mensalCentavos,
-                                )}{" "}
-                                /usuário/mês
-                              </span>
-                            </span>
-                          </label>
-                        ) : null}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setGratis(true)}
-                        className="mt-5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-                      >
-                        Equipe de até {MAX_GRATIS} analistas? Comece no plano grátis
-                      </button>
-                    </Etapa>
-                  )}
+                    ) : null}
+                  </Etapa>
 
                   <Etapa n={2} titulo="Empresa e responsável">
                     <div className="grid gap-5 sm:grid-cols-2">
@@ -586,7 +594,7 @@ function Contratar() {
                       <Campo
                         id="doc"
                         rotulo="CPF ou CNPJ"
-                        dica={gratis ? "(identifica a empresa)" : "(para a cobrança)"}
+                        dica="(para a cobrança)"
                         erro={docDigitado && !docOk ? "CPF ou CNPJ inválido." : null}
                       >
                         <input
@@ -601,116 +609,86 @@ function Contratar() {
                           }
                         />
                       </Campo>
-                      {gratis ? null : (
-                        <Campo id="cupom" rotulo="Cupom de parceiro" dica="(opcional)">
-                          <input
-                            id="cupom"
-                            className={cn(campo, "font-mono uppercase")}
-                            placeholder="Ex.: NOME20"
-                            value={cupom}
-                            aria-invalid={cupomRecusado}
-                            onChange={(e) => setCupom(limparCupom(e.target.value))}
-                          />
-                          {conferindoCupom ? (
-                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Loader2 className="size-3 animate-spin" /> Conferindo cupom...
-                            </p>
-                          ) : cupomOk ? (
-                            <p className="text-xs text-success">
-                              ✓ Indicação de {cupomOk.afiliado}
-                              {descontoPct > 0 ? ` · ${descontoPct}% de desconto` : ""}
-                            </p>
-                          ) : cupomRecusado ? (
-                            <p className="text-xs text-destructive">
-                              {cupomQuery.data?.motivo ?? "Cupom inválido."} Corrija ou apague o
-                              campo.
-                            </p>
-                          ) : null}
-                        </Campo>
-                      )}
+                      <Campo id="cupom" rotulo="Cupom de parceiro" dica="(opcional)">
+                        <input
+                          id="cupom"
+                          className={cn(campo, "font-mono uppercase")}
+                          placeholder="Ex.: NOME20"
+                          value={cupom}
+                          aria-invalid={cupomRecusado}
+                          onChange={(e) => setCupom(limparCupom(e.target.value))}
+                        />
+                        {conferindoCupom ? (
+                          <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Loader2 className="size-3 animate-spin" /> Conferindo cupom...
+                          </p>
+                        ) : cupomOk ? (
+                          <p className="text-xs text-success">
+                            ✓ Indicação de {cupomOk.afiliado}
+                            {descontoPct > 0 ? ` · ${descontoPct}% de desconto` : ""}
+                          </p>
+                        ) : cupomRecusado ? (
+                          <p className="text-xs text-destructive">
+                            {cupomQuery.data?.motivo ?? "Cupom inválido."} Corrija ou apague o
+                            campo.
+                          </p>
+                        ) : null}
+                      </Campo>
                     </div>
                   </Etapa>
                 </div>
 
                 <aside className="rounded-3xl border border-border bg-card p-6 shadow-[0_24px_60px_-28px_oklch(0.3_0.04_250/0.28)] sm:p-7 lg:sticky lg:top-[96px]">
                   <p className="text-sm text-muted-foreground">Resumo</p>
-                  <p className="mt-1 text-2xl font-medium tracking-tight">
-                    {gratis ? "ITSM Grátis" : (plano?.nome ?? "—")}
-                  </p>
-                  {gratis ? (
-                    <ul className="mt-4 space-y-2 border-y border-border py-4 text-sm">
+                  <p className="mt-1 text-2xl font-medium tracking-tight">{plano?.nome ?? "—"}</p>
+                  <ul className="mt-4 space-y-2 border-y border-border py-4 text-sm">
+                    <li className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">Usuários pagantes</span>
+                      <span className="font-mono">{qtd}</span>
+                    </li>
+                    <li className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">Pagamento</span>
+                      <span>{ciclo === "anual" ? "Anual" : "Mensal"}</span>
+                    </li>
+                    <li className="flex justify-between gap-4">
+                      <span className="text-muted-foreground">BeagleOne IA</span>
+                      <span>{comIa ? (nivel === "pro" ? "Incluída" : "Adicional") : "Não"}</span>
+                    </li>
+                    {cupomOk ? (
                       <li className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Analistas</span>
-                        <span>até {MAX_GRATIS}</span>
+                        <span className="text-muted-foreground">Cupom</span>
+                        <span className="font-mono">{cupomOk.codigo}</span>
                       </li>
-                      <li className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Pagamento</span>
-                        <span>Sem cobrança</span>
-                      </li>
-                      <li className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">BeagleOne IA</span>
-                        <span>Não</span>
-                      </li>
-                    </ul>
-                  ) : (
-                    <ul className="mt-4 space-y-2 border-y border-border py-4 text-sm">
-                      <li className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Usuários pagantes</span>
-                        <span className="font-mono">{qtd}</span>
-                      </li>
-                      <li className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">Pagamento</span>
-                        <span>{ciclo === "anual" ? "Anual" : "Mensal"}</span>
-                      </li>
-                      <li className="flex justify-between gap-4">
-                        <span className="text-muted-foreground">BeagleOne IA</span>
-                        <span>{comIa ? (nivel === "pro" ? "Incluída" : "Adicional") : "Não"}</span>
-                      </li>
-                      {cupomOk ? (
-                        <li className="flex justify-between gap-4">
-                          <span className="text-muted-foreground">Cupom</span>
-                          <span className="font-mono">{cupomOk.codigo}</span>
-                        </li>
-                      ) : null}
-                    </ul>
-                  )}
+                    ) : null}
+                  </ul>
 
-                  {gratis ? (
-                    <p className="mt-5 font-mono text-4xl font-medium tracking-tight">
-                      R$ 0
+                  <div className="mt-5">
+                    {precos.vale === "cupom" ? (
+                      <p className="font-mono text-sm text-muted-foreground line-through">
+                        {reais(precos.cheio)}
+                      </p>
+                    ) : null}
+                    <p className="font-mono text-4xl font-medium tracking-tight">
+                      {reais(precos.final)}
                       <span className="ml-1 font-sans text-base font-normal text-muted-foreground">
                         /mês
                       </span>
                     </p>
-                  ) : (
-                    <div className="mt-5">
-                      {precos.vale === "cupom" ? (
-                        <p className="font-mono text-sm text-muted-foreground line-through">
-                          {reais(precos.cheio)}
-                        </p>
-                      ) : null}
-                      <p className="font-mono text-4xl font-medium tracking-tight">
-                        {reais(precos.final)}
-                        <span className="ml-1 font-sans text-base font-normal text-muted-foreground">
-                          /mês
-                        </span>
+                    {precos.vale === "cupom" ? (
+                      <p className="mt-1 text-sm text-success">
+                        −{descontoPct}% por {param?.mesesDescontoCupom ?? 12} meses
                       </p>
-                      {precos.vale === "cupom" ? (
-                        <p className="mt-1 text-sm text-success">
-                          −{descontoPct}% por {param?.mesesDescontoCupom ?? 12} meses
-                        </p>
-                      ) : descontoPct > 0 && precos.vale === "anual" ? (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          O desconto do anual é maior que o do cupom; os descontos não se somam.
-                        </p>
-                      ) : null}
-                      {ciclo === "anual" ? (
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Cobrado anualmente: {reais(precos.final * 12)}
-                        </p>
-                      ) : null}
-                    </div>
-                  )}
+                    ) : descontoPct > 0 && precos.vale === "anual" ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        O desconto do anual é maior que o do cupom; os descontos não se somam.
+                      </p>
+                    ) : null}
+                    {ciclo === "anual" ? (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Cobrado anualmente: {reais(precos.final * 12)}
+                      </p>
+                    ) : null}
+                  </div>
 
                   <label className="mt-6 flex cursor-pointer items-start gap-3 text-sm">
                     <Checkbox
@@ -751,10 +729,6 @@ function Contratar() {
                       <>
                         <Loader2 className="size-4 animate-spin" /> Criando sua empresa...
                       </>
-                    ) : gratis ? (
-                      <>
-                        Criar conta grátis <ArrowRight className="size-4" />
-                      </>
                     ) : (
                       <>
                         Começar {diasTeste} dias grátis <ArrowRight className="size-4" />
@@ -767,43 +741,26 @@ function Contratar() {
                     </p>
                   ) : null}
 
-                  {gratis ? (
-                    <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Sem cobrança e sem
-                        prazo para acabar.
-                      </li>
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Um plano grátis
-                        por CPF ou CNPJ.
-                      </li>
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Solicitantes não
-                        pagam.
-                      </li>
-                    </ul>
-                  ) : (
-                    <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" /> A primeira
-                        cobrança vence no fim do teste.
-                      </li>
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" />
-                        {ciclo === "anual"
-                          ? "Anual: 12 meses de acesso, renovado automaticamente."
-                          : "Mensal: renova a cada mês; cancele quando quiser."}
-                      </li>
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Pix, boleto ou
-                        cartão.
-                      </li>
-                      <li className="flex gap-2">
-                        <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Solicitantes não
-                        pagam.
-                      </li>
-                    </ul>
-                  )}
+                  <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-primary" /> A primeira cobrança
+                      vence no fim do teste.
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                      {ciclo === "anual"
+                        ? "Anual: 12 meses de acesso, renovado automaticamente."
+                        : "Mensal: renova a cada mês; cancele quando quiser."}
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Pix, boleto ou
+                      cartão.
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-primary" /> Solicitantes não
+                      pagam.
+                    </li>
+                  </ul>
                 </aside>
               </div>
             )}

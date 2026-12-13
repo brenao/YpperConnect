@@ -33,6 +33,13 @@ const dataBr = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("pt-B
 export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
   const qc = useQueryClient();
   const planos = useQuery({ queryKey: ["planos-publicos"], queryFn: () => planosPublicosFn() });
+  const faixasTexto = (planos.data?.faixas ?? [])
+    .map((f, i, todas) => {
+      const de = i === 0 ? 1 : (todas[i - 1]?.ate ?? 0) + 1;
+      const faixa = f.ate === null ? `${de}+` : `${de}–${f.ate}`;
+      return `${faixa} ${f.descontoPct > 0 ? `−${f.descontoPct}%` : "preço cheio"}`;
+    })
+    .join(" · ");
   const atualPago = atual.maxUsuarios === null && !!atual.plano;
 
   const [plano, setPlano] = useState<string | null>(atualPago ? atual.plano : null);
@@ -156,6 +163,11 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
               </div>
             </div>
           ))}
+          {faixasTexto ? (
+            <p className="text-xs text-muted-foreground">
+              Preço por faixa de usuários: {faixasTexto}.
+            </p>
+          ) : null}
         </div>
       )}
 

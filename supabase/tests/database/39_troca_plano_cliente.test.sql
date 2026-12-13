@@ -9,10 +9,12 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000039aa', 'ana@alfa39.com'),  -- admin da Alfa
   ('00000000-0000-0000-0000-0000000039cc', 'caio@alfa39.com'); -- membro comum
 
--- Empresa no plano gratis, como no checkout gratis.
+-- Empresa que ja estava no plano gratis (como o checkout gratis gravava).
 create temp table t as
-select public.checkout_criar_empresa_gratis('Alfa', 'alfa39', '00000000-0000-0000-0000-0000000039aa',
-                                            '2026-11-01', null, null, '11222333000181') as alfa;
+select public.checkout_criar_empresa('Alfa', 'alfa39', '00000000-0000-0000-0000-0000000039aa',
+         'itsm_essencial', 'mensal', 3, false, null, null, '2026-11-01', null, null, '11222333000181') as alfa;
+update public.assinaturas set plano_codigo = 'itsm_gratis', usuarios_contratados = 2, status = 'ativa',
+       teste_ate = null where tenant_id = (select alfa from t);
 grant select on t to authenticated;
 insert into public.tenant_membros (tenant_id, usuario_id, tipo)
 select alfa, '00000000-0000-0000-0000-0000000039cc', 'interno' from t;

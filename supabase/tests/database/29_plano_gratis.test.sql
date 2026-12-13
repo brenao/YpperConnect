@@ -1,4 +1,4 @@
--- Tabela de precos nova e plano gratis (ITSM Essencial, ate 2 analistas).
+-- Tabela de precos e plano gratis (encerrado para novas contas em dez/2026).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
@@ -21,20 +21,24 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000029a3', 'terceiro@gratis29.com'),
   ('00000000-0000-0000-0000-0000000029a4', 'outro@gratis29.com');
 
+-- 4: conta gratis nova e recusada (plano encerrado em dez/2026)
+select throws_ok($$select public.checkout_criar_empresa_gratis('Gratis 29', 'gratis-29',
+                     '00000000-0000-0000-0000-0000000029a1', '2026-11-02', null, null, '52998224725')$$,
+                 '22023', 'O plano grátis foi encerrado. Comece pelo teste grátis de um plano pago.',
+                 'Plano gratis nao aceita conta nova');
+
+-- Conta que ja estava no gratis antes do encerramento (como o checkout gratis gravava).
 create temp table t as
-select public.checkout_criar_empresa_gratis('Gratis 29', 'gratis-29', '00000000-0000-0000-0000-0000000029a1',
-         '2026-11-02', '203.0.113.9', 'teste', '529.982.247-25') as tid;
+select public.checkout_criar_empresa('Gratis 29', 'gratis-29', '00000000-0000-0000-0000-0000000029a1',
+         'itsm_essencial', 'mensal', 3, false, null, null, '2026-11-02', null, null, '52998224725') as tid;
+update public.assinaturas set plano_codigo = 'itsm_gratis', usuarios_contratados = 2, status = 'ativa',
+       teste_ate = null where tenant_id = (select tid from t);
 
--- 4 a 6: conta gratis ativa, sem teste, 2 analistas e sem valor
-select is((select plano_codigo || '|' || status || '|' || usuarios_contratados || '|' || coalesce(teste_ate::text, '-')
-             from public.assinaturas a, t where a.tenant_id = t.tid),
-          'itsm_gratis|ativa|2|-', 'Conta gratis: ativa, sem teste, 2 analistas');
+-- 5 a 7: plano fora do catalogo; a conta antiga segue sem cobranca e com o limite
+select is((select ativo from public.planos where codigo = 'itsm_gratis'), false,
+          'Plano gratis fora do catalogo');
 select is((select public.valor_mensal_assinatura(a.id) from public.assinaturas a, t where a.tenant_id = t.tid), 0,
-          'Plano gratis nao gera cobranca');
-select is((select count(*)::int from public.aceites_termos a, t where a.tenant_id = t.tid), 1,
-          'Aceite dos termos registrado tambem no plano gratis');
-
--- 7: a situacao mostra o limite do plano
+          'Conta gratis antiga nao gera cobranca');
 select is((public.situacao_assinatura((select tid from t))->>'max_usuarios')::int, 2,
           'Situacao informa o limite de 2 analistas');
 
@@ -54,11 +58,8 @@ select lives_ok($$insert into public.tenant_membros (tenant_id, usuario_id, tipo
                   values ((select tid from t), '00000000-0000-0000-0000-0000000029a3', 'interno', false, true)$$,
                 'Solicitante entra sem limite');
 
--- 11: um plano gratis por CPF/CNPJ
-select throws_ok($$select public.checkout_criar_empresa_gratis('Outra', 'outra-gratis-29',
-                     '00000000-0000-0000-0000-0000000029a4', '2026-11-02', null, null, '52998224725')$$,
-                 '22023', 'Já existe uma conta grátis para este CPF/CNPJ.',
-                 'Um plano gratis por CPF/CNPJ');
+-- 11: teste gratis padrao para quem entra
+select is((select dias_teste from public.parametros_comerciais) > 0, true, 'Teste gratis configurado');
 
 select * from finish();
 rollback;
