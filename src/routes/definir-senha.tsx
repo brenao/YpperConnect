@@ -2,12 +2,12 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import logo from "@/assets/beagleone-logo.webp";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { CampoSenha, RegrasDaSenha } from "@/components/campo-senha";
+import { senhaForte } from "@/models/senha";
 import { Label } from "@/components/ui/label";
-import { definirSenhaFn, sessaoFn } from "@/services/sessao.functions";
+import { definirSenhaFn, sairFn, sessaoFn } from "@/services/sessao.functions";
 
 /**
  * Definição de senha depois de um convite ou link de acesso.
@@ -32,19 +32,18 @@ function DefinirSenha() {
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
-    if (senha.length < 8) return setErro("Use ao menos 8 caracteres.");
+    if (!senhaForte(senha, sessao.data?.usuario?.email ?? ""))
+      return setErro("A senha ainda não cumpre todas as regras.");
     if (senha !== confirmacao) return setErro("As senhas não conferem.");
 
     setEnviando(true);
     try {
       const r = await definirSenhaFn({ data: { senha } });
       if (r.erro) return setErro(r.erro);
-      toast.success("Senha definida");
+      // Senha cadastrada: sai e volta ao login para entrar com ela.
+      await sairFn();
       queryClient.clear();
-      await router.invalidate();
-      // Afiliado não tem empresa: a casa dele é o portal.
-      const s = await sessaoFn();
-      await router.navigate({ to: s.estado === "sem_tenant" && s.afiliado ? "/afiliado" : "/" });
+      await router.navigate({ to: "/login", search: { senha: "criada" } });
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : "Não foi possível salvar a senha.");
     } finally {
@@ -75,9 +74,8 @@ function DefinirSenha() {
 
           <div className="space-y-2">
             <Label htmlFor="senha">Nova senha</Label>
-            <Input
+            <CampoSenha
               id="senha"
-              type="password"
               autoComplete="new-password"
               autoFocus
               required
@@ -88,15 +86,20 @@ function DefinirSenha() {
 
           <div className="space-y-2">
             <Label htmlFor="confirmacao">Confirme a senha</Label>
-            <Input
+            <CampoSenha
               id="confirmacao"
-              type="password"
               autoComplete="new-password"
               required
               value={confirmacao}
               onChange={(e) => setConfirmacao(e.target.value)}
             />
           </div>
+
+          <RegrasDaSenha
+            senha={senha}
+            confirmacao={confirmacao}
+            email={sessao.data?.usuario?.email ?? ""}
+          />
 
           {erro ? (
             <p role="alert" className="text-sm text-destructive">

@@ -68,7 +68,7 @@ export async function enviarConviteAfiliado(d: {
       `Olá, ${primeiroNome}!\n\n` +
       `Você agora é parceiro do BeagleOne. Seu cupom de indicação é ${d.codigo}: ` +
       `peça para o cliente informá-lo na contratação.${beneficio}\n\n` +
-      `Link direto, que já preenche o cupom:\n${urlDoApp()}/contratar?cupom=${d.codigo}\n\n` +
+      `Link direto, que já preenche o cupom:\n${urlDoApp()}/solicitar-acesso?cupom=${d.codigo}\n\n` +
       `${acesso}\n\n—\nBeagleOne`,
   });
 }

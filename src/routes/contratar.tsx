@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, Loader2, Minus, Plus, Sparkles } from "lucide-react";
@@ -59,6 +59,21 @@ export const Route = createFileRoute("/contratar")({
         Number.isFinite(qtd) && qtd > 0 ? Math.min(500, Math.max(3, Math.round(qtd))) : undefined,
       ia: ia === true || ia === 1 || ia === "1" || ia === "true" ? true : undefined,
     };
+  },
+  /**
+   * Contratação direta desligada (dez/2026): o cliente novo pede acesso
+   * e a equipe BeagleOne libera. O que veio do site (módulo, usuários,
+   * cupom) segue para preencher a solicitação.
+   */
+  beforeLoad: ({ search }) => {
+    throw redirect({
+      to: "/solicitar-acesso",
+      search: {
+        modulo: search.modulo,
+        usuarios: search.usuarios,
+        cupom: search.cupom,
+      },
+    });
   },
   component: Contratar,
 });

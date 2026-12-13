@@ -22,6 +22,8 @@ const ROTAS_PUBLICAS = [
   "/auth/callback",
   "/contratar",
   "/esqueci-senha",
+  "/primeiro-acesso",
+  "/solicitar-acesso",
   // Avaliação do atendimento pelo link do e-mail: a assinatura do link é a credencial.
   "/avaliar",
   // Páginas públicas de confiança.

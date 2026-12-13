@@ -156,10 +156,41 @@ export const confirmarLinkFn = createServerFn({ method: "POST" })
   });
 
 export const definirSenhaFn = createServerFn({ method: "POST" })
-  .validator(z.object({ senha: z.string().min(8, "Use ao menos 8 caracteres.") }))
+  .validator(z.object({ senha: z.string().min(1).max(200) }))
   .handler(async ({ data }) => {
     const { definirSenha } = await servidor();
     return definirSenha(data.senha);
+  });
+
+/** Primeiro acesso, passo 1: e-mail + CNPJ da empresa. Resposta sempre igual. */
+export const primeiroAcessoCodigoFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      email: z.string().trim().toLowerCase().email("E-mail inválido"),
+      cnpj: z.string().trim().min(14, "Informe o CNPJ da empresa").max(20),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { enviarCodigoPrimeiroAcesso } = await import("@/services/primeiro-acesso.server");
+    await enviarCodigoPrimeiroAcesso(data.email, data.cnpj);
+    return { ok: true };
+  });
+
+/** Primeiro acesso, passo 2: código do e-mail + senha forte. */
+export const primeiroAcessoConcluirFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      email: z.string().trim().toLowerCase().email(),
+      codigo: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/, "O código tem 6 números."),
+      senha: z.string().min(1).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { concluirPrimeiroAcesso } = await import("@/services/primeiro-acesso.server");
+    return concluirPrimeiroAcesso(data.email, data.codigo, data.senha);
   });
 /**
  * Esqueci minha senha. A resposta é sempre a mesma, exista a conta ou
@@ -212,3 +243,21 @@ export const removerDuasEtapasFn = createServerFn({ method: "POST" })
     await removerDuasEtapas(data.fatorId);
     return { ok: true };
   });
+
+/** A pessoa já viu (ou concluiu) a apresentação do sistema? */
+export const apresentacaoFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+  const { data } = await getSupabaseServerClient().auth.getUser();
+  const meta = (data.user?.user_metadata ?? {}) as Record<string, unknown>;
+  return { vista: typeof meta["apresentacao_vista_em"] === "string" };
+});
+
+/** Marca a apresentação como vista (fica na conta: vale em qualquer aparelho). */
+export const marcarApresentacaoFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+  const { error } = await getSupabaseServerClient().auth.updateUser({
+    data: { apresentacao_vista_em: new Date().toISOString() },
+  });
+  if (error) throw new Error(error.message);
+  return { ok: true };
+});

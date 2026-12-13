@@ -152,7 +152,7 @@ function Portal() {
 
   const p = portal.data;
   // O link só preenche o cupom; o que vale é o cupom informado na compra.
-  const link = p ? `${origem}/contratar?cupom=${encodeURIComponent(p.codigo)}` : "";
+  const link = p ? `${origem}/solicitar-acesso?cupom=${encodeURIComponent(p.codigo)}` : "";
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">

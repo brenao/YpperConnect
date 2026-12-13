@@ -38,6 +38,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
 import { cn } from "@/lib/utils";
 import { planoPro, rotaExigePro } from "@/models/plano";
+import { BotaoApresentacao } from "@/views/apresentacao";
 import { NewTicketDialog } from "./new-ticket-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { minhasPermissoesFn, usuarioAtualFn } from "@/services/cadastros.functions";
@@ -570,6 +571,18 @@ export function AppShell({
                 Plataforma
               </p>
               <Link
+                to="/plataforma/solicitacoes"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                  pathname.startsWith("/plataforma/solicitacoes")
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                )}
+              >
+                <Inbox className="size-4" />
+                Solicitações de acesso
+              </Link>
+              <Link
                 to="/plataforma/empresas"
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
@@ -624,6 +637,13 @@ export function AppShell({
           </div>
           <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
             {actions}
+            {usuario.data ? (
+              <BotaoApresentacao
+                nome={usuario.data.nome}
+                admin={usuario.data.admin}
+                modulos={visibleNav.map((i) => i.to)}
+              />
+            ) : null}
             <ThemeToggle />
             <NewTicketDialog />
 

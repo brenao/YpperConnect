@@ -1,4 +1,5 @@
 import { paraSituacaoPlano, type SituacaoPlano } from "@/models/plano";
+import { MENSAGEM_SENHA_FRACA, senhaForte } from "@/models/senha";
 import { deleteCookie, getCookie, getRequest, setCookie } from "@tanstack/react-start/server";
 import { getSupabaseServerClient } from "@/integrations/supabase/server";
 
@@ -410,6 +411,9 @@ export async function confirmarLink(
 
 export async function definirSenha(senha: string): Promise<{ erro: string | null }> {
   const supabase = getSupabaseServerClient();
+  // Senha forte: a mesma regra da tela (src/models/senha.ts).
+  const { data: eu } = await supabase.auth.getUser();
+  if (!senhaForte(senha, eu.user?.email ?? "")) return { erro: MENSAGEM_SENHA_FRACA };
   const { error } = await supabase.auth.updateUser({ password: senha });
   if (!error) {
     // Senha nova encerra as outras sessões abertas (outro aparelho, ou
@@ -418,7 +422,7 @@ export async function definirSenha(senha: string): Promise<{ erro: string | null
     return { erro: null };
   }
   if (error.code === "same_password") return { erro: null };
-  if (error.code === "weak_password") return { erro: "Senha fraca. Use ao menos 8 caracteres." };
+  if (error.code === "weak_password") return { erro: MENSAGEM_SENHA_FRACA };
   return { erro: error.message };
 }
 

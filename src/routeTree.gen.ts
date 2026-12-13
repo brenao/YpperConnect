@@ -31,10 +31,12 @@ import { Route as MudancasRouteImport } from './routes/mudancas'
 import { Route as ParalisadosRouteImport } from './routes/paralisados'
 import { Route as PermissoesRouteImport } from './routes/permissoes'
 import { Route as PoliticaSegurancaRouteImport } from './routes/politica-seguranca'
+import { Route as PrimeiroAcessoRouteImport } from './routes/primeiro-acesso'
 import { Route as ProblemasRouteImport } from './routes/problemas'
 import { Route as ProjetosRouteImport } from './routes/projetos'
 import { Route as RecursosRouteImport } from './routes/recursos'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
+import { Route as SolicitarAcessoRouteImport } from './routes/solicitar-acesso'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as Verificar2faRouteImport } from './routes/verificar-2fa'
 import { Route as AdministracaoIndexRouteImport } from './routes/administracao.index'
@@ -55,6 +57,7 @@ import { Route as IndicacaoCodigoRouteImport } from './routes/indicacao.$codigo'
 import { Route as PlataformaComercialRouteImport } from './routes/plataforma.comercial'
 import { Route as PlataformaEmpresasRouteImport } from './routes/plataforma.empresas'
 import { Route as PlataformaIncidentesRouteImport } from './routes/plataforma.incidentes'
+import { Route as PlataformaSolicitacoesRouteImport } from './routes/plataforma.solicitacoes'
 import { Route as ProjetosProjectIdRouteImport } from './routes/projetos_.$projectId'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiWebhooksAsaasRouteImport } from './routes/api/webhooks/asaas'
@@ -169,6 +172,11 @@ const PoliticaSegurancaRoute = PoliticaSegurancaRouteImport.update({
   path: '/politica-seguranca',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrimeiroAcessoRoute = PrimeiroAcessoRouteImport.update({
+  id: '/primeiro-acesso',
+  path: '/primeiro-acesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProblemasRoute = ProblemasRouteImport.update({
   id: '/problemas',
   path: '/problemas',
@@ -187,6 +195,11 @@ const RecursosRoute = RecursosRouteImport.update({
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SolicitarAcessoRoute = SolicitarAcessoRouteImport.update({
+  id: '/solicitar-acesso',
+  path: '/solicitar-acesso',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatusRoute = StatusRouteImport.update({
@@ -294,6 +307,11 @@ const PlataformaIncidentesRoute = PlataformaIncidentesRouteImport.update({
   path: '/plataforma/incidentes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaSolicitacoesRoute = PlataformaSolicitacoesRouteImport.update({
+  id: '/plataforma/solicitacoes',
+  path: '/plataforma/solicitacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetosProjectIdRoute = ProjetosProjectIdRouteImport.update({
   id: '/projetos_/$projectId',
   path: '/projetos/$projectId',
@@ -333,10 +351,12 @@ export interface FileRoutesByFullPath {
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
   '/politica-seguranca': typeof PoliticaSegurancaRoute
+  '/primeiro-acesso': typeof PrimeiroAcessoRoute
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/status': typeof StatusRoute
   '/verificar-2fa': typeof Verificar2faRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
@@ -356,6 +376,7 @@ export interface FileRoutesByFullPath {
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
+  '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -384,10 +405,12 @@ export interface FileRoutesByTo {
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
   '/politica-seguranca': typeof PoliticaSegurancaRoute
+  '/primeiro-acesso': typeof PrimeiroAcessoRoute
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/status': typeof StatusRoute
   '/verificar-2fa': typeof Verificar2faRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
@@ -407,6 +430,7 @@ export interface FileRoutesByTo {
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
+  '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -436,10 +460,12 @@ export interface FileRoutesById {
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
   '/politica-seguranca': typeof PoliticaSegurancaRoute
+  '/primeiro-acesso': typeof PrimeiroAcessoRoute
   '/problemas': typeof ProblemasRoute
   '/projetos': typeof ProjetosRoute
   '/recursos': typeof RecursosRoute
   '/relatorios': typeof RelatoriosRoute
+  '/solicitar-acesso': typeof SolicitarAcessoRoute
   '/status': typeof StatusRoute
   '/verificar-2fa': typeof Verificar2faRoute
   '/administracao/calendario': typeof AdministracaoCalendarioRoute
@@ -459,6 +485,7 @@ export interface FileRoutesById {
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
+  '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
   '/projetos_/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -489,10 +516,12 @@ export interface FileRouteTypes {
     | '/paralisados'
     | '/permissoes'
     | '/politica-seguranca'
+    | '/primeiro-acesso'
     | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/relatorios'
+    | '/solicitar-acesso'
     | '/status'
     | '/verificar-2fa'
     | '/administracao/calendario'
@@ -512,6 +541,7 @@ export interface FileRouteTypes {
     | '/plataforma/comercial'
     | '/plataforma/empresas'
     | '/plataforma/incidentes'
+    | '/plataforma/solicitacoes'
     | '/projetos/$projectId'
     | '/administracao/'
     | '/api/v1/$'
@@ -540,10 +570,12 @@ export interface FileRouteTypes {
     | '/paralisados'
     | '/permissoes'
     | '/politica-seguranca'
+    | '/primeiro-acesso'
     | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/relatorios'
+    | '/solicitar-acesso'
     | '/status'
     | '/verificar-2fa'
     | '/administracao/calendario'
@@ -563,6 +595,7 @@ export interface FileRouteTypes {
     | '/plataforma/comercial'
     | '/plataforma/empresas'
     | '/plataforma/incidentes'
+    | '/plataforma/solicitacoes'
     | '/projetos/$projectId'
     | '/administracao'
     | '/api/v1/$'
@@ -591,10 +624,12 @@ export interface FileRouteTypes {
     | '/paralisados'
     | '/permissoes'
     | '/politica-seguranca'
+    | '/primeiro-acesso'
     | '/problemas'
     | '/projetos'
     | '/recursos'
     | '/relatorios'
+    | '/solicitar-acesso'
     | '/status'
     | '/verificar-2fa'
     | '/administracao/calendario'
@@ -614,6 +649,7 @@ export interface FileRouteTypes {
     | '/plataforma/comercial'
     | '/plataforma/empresas'
     | '/plataforma/incidentes'
+    | '/plataforma/solicitacoes'
     | '/projetos_/$projectId'
     | '/administracao/'
     | '/api/v1/$'
@@ -643,10 +679,12 @@ export interface RootRouteChildren {
   ParalisadosRoute: typeof ParalisadosRoute
   PermissoesRoute: typeof PermissoesRoute
   PoliticaSegurancaRoute: typeof PoliticaSegurancaRoute
+  PrimeiroAcessoRoute: typeof PrimeiroAcessoRoute
   ProblemasRoute: typeof ProblemasRoute
   ProjetosRoute: typeof ProjetosRoute
   RecursosRoute: typeof RecursosRoute
   RelatoriosRoute: typeof RelatoriosRoute
+  SolicitarAcessoRoute: typeof SolicitarAcessoRoute
   StatusRoute: typeof StatusRoute
   Verificar2faRoute: typeof Verificar2faRoute
   AdministracaoCalendarioRoute: typeof AdministracaoCalendarioRoute
@@ -666,6 +704,7 @@ export interface RootRouteChildren {
   PlataformaComercialRoute: typeof PlataformaComercialRoute
   PlataformaEmpresasRoute: typeof PlataformaEmpresasRoute
   PlataformaIncidentesRoute: typeof PlataformaIncidentesRoute
+  PlataformaSolicitacoesRoute: typeof PlataformaSolicitacoesRoute
   ProjetosProjectIdRoute: typeof ProjetosProjectIdRoute
   AdministracaoIndexRoute: typeof AdministracaoIndexRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
@@ -828,6 +867,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliticaSegurancaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/primeiro-acesso': {
+      id: '/primeiro-acesso'
+      path: '/primeiro-acesso'
+      fullPath: '/primeiro-acesso'
+      preLoaderRoute: typeof PrimeiroAcessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/problemas': {
       id: '/problemas'
       path: '/problemas'
@@ -854,6 +900,13 @@ declare module '@tanstack/react-router' {
       path: '/relatorios'
       fullPath: '/relatorios'
       preLoaderRoute: typeof RelatoriosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/solicitar-acesso': {
+      id: '/solicitar-acesso'
+      path: '/solicitar-acesso'
+      fullPath: '/solicitar-acesso'
+      preLoaderRoute: typeof SolicitarAcessoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/status': {
@@ -996,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlataformaIncidentesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/solicitacoes': {
+      id: '/plataforma/solicitacoes'
+      path: '/plataforma/solicitacoes'
+      fullPath: '/plataforma/solicitacoes'
+      preLoaderRoute: typeof PlataformaSolicitacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projetos_/$projectId': {
       id: '/projetos_/$projectId'
       path: '/projetos/$projectId'
@@ -1043,10 +1103,12 @@ const rootRouteChildren: RootRouteChildren = {
   ParalisadosRoute: ParalisadosRoute,
   PermissoesRoute: PermissoesRoute,
   PoliticaSegurancaRoute: PoliticaSegurancaRoute,
+  PrimeiroAcessoRoute: PrimeiroAcessoRoute,
   ProblemasRoute: ProblemasRoute,
   ProjetosRoute: ProjetosRoute,
   RecursosRoute: RecursosRoute,
   RelatoriosRoute: RelatoriosRoute,
+  SolicitarAcessoRoute: SolicitarAcessoRoute,
   StatusRoute: StatusRoute,
   Verificar2faRoute: Verificar2faRoute,
   AdministracaoCalendarioRoute: AdministracaoCalendarioRoute,
@@ -1066,6 +1128,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlataformaComercialRoute: PlataformaComercialRoute,
   PlataformaEmpresasRoute: PlataformaEmpresasRoute,
   PlataformaIncidentesRoute: PlataformaIncidentesRoute,
+  PlataformaSolicitacoesRoute: PlataformaSolicitacoesRoute,
   ProjetosProjectIdRoute: ProjetosProjectIdRoute,
   AdministracaoIndexRoute: AdministracaoIndexRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,

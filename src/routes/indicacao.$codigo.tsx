@@ -18,7 +18,7 @@ export const Route = createFileRoute("/indicacao/$codigo")({
         const cupom = encodeURIComponent(params.codigo.trim().toUpperCase());
         return new Response(null, {
           status: 302,
-          headers: { location: `/contratar?cupom=${cupom}` },
+          headers: { location: `/solicitar-acesso?cupom=${cupom}` },
         });
       },
     },
