@@ -24,7 +24,7 @@ const CoachSchema = z.object({
 export type CoachResult = z.infer<typeof CoachSchema>;
 
 export const evaluateProjectPlan = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => Input.parse(data))
+  .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<CoachResult> => {
     const gateway = createAiProvider({ structuredOutputs: true });
 

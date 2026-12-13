@@ -18,7 +18,7 @@ const ArticleSchema = z.object({
 export type GeneratedArticle = z.infer<typeof ArticleSchema>;
 
 export const generateKnowledgeArticle = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => Input.parse(data))
+  .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<GeneratedArticle> => {
     const gateway = createAiProvider({ structuredOutputs: true });
 

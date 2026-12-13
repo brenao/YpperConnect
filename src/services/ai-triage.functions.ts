@@ -23,7 +23,7 @@ const DraftSchema = z.object({
 export type TicketDraft = z.infer<typeof DraftSchema>;
 
 export const draftTicketFromConversation = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => Input.parse(data))
+  .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<TicketDraft> => {
     const gateway = createAiProvider({ structuredOutputs: true });
 

@@ -24,7 +24,7 @@ const CatalogSchema = z.object({
 export type GeneratedCatalog = z.infer<typeof CatalogSchema>;
 
 export const suggestCatalogServices = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => Input.parse(data))
+  .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<GeneratedCatalog> => {
     const gateway = createAiProvider({ structuredOutputs: true });
 
