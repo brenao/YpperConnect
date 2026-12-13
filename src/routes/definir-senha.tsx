@@ -16,6 +16,9 @@ import { definirSenhaFn, sairFn, sessaoFn } from "@/services/sessao.functions";
  */
 export const Route = createFileRoute("/definir-senha")({
   head: () => ({ meta: [{ title: "Definir senha · BeagleOne" }] }),
+  // "recovery" = Esqueci minha senha (troca); sem isso, é a primeira senha.
+  validateSearch: (s: Record<string, unknown>): { tipo?: "recovery" } =>
+    s["tipo"] === "recovery" ? { tipo: "recovery" } : {},
   component: DefinirSenha,
 });
 
@@ -23,6 +26,7 @@ function DefinirSenha() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
+  const troca = Route.useSearch().tipo === "recovery";
 
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -64,16 +68,18 @@ function DefinirSenha() {
           <div>
             <h1 className="text-lg font-semibold">{nome ? `Olá, ${nome}` : "Definir senha"}</h1>
             <p className="text-sm text-muted-foreground">
-              {empresa
-                ? `Crie sua senha para acessar ${empresa}.`
-                : sessao.data?.afiliado
-                  ? "Crie sua senha para acessar o portal do afiliado."
-                  : "Crie sua senha de acesso."}
+              {troca
+                ? "Crie uma senha nova. A anterior deixa de valer."
+                : empresa
+                  ? `Crie sua senha para acessar ${empresa}.`
+                  : sessao.data?.afiliado
+                    ? "Crie sua senha para acessar o portal do afiliado."
+                    : "Crie sua senha de acesso."}
             </p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="senha">Nova senha</Label>
+            <Label htmlFor="senha">{troca ? "Nova senha" : "Crie sua senha"}</Label>
             <CampoSenha
               id="senha"
               autoComplete="new-password"
@@ -85,7 +91,7 @@ function DefinirSenha() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="confirmacao">Confirme a senha</Label>
+            <Label htmlFor="confirmacao">Digite a senha de novo</Label>
             <CampoSenha
               id="confirmacao"
               autoComplete="new-password"
@@ -109,7 +115,7 @@ function DefinirSenha() {
 
           <Button type="submit" className="w-full" disabled={enviando}>
             {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
-            Salvar e entrar
+            {troca ? "Salvar nova senha" : "Cadastrar senha"}
           </Button>
         </form>
       </div>

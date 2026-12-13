@@ -54,7 +54,10 @@ function ConfirmarLink() {
         setEnviando(false);
         return;
       }
-      await navigate({ to: "/definir-senha" });
+      await navigate({
+        to: "/definir-senha",
+        search: search.type === "recovery" ? { tipo: "recovery" } : {},
+      });
     } catch {
       setErro("Não foi possível validar o link agora. Tente de novo em alguns segundos.");
       setEnviando(false);

@@ -176,7 +176,7 @@ function PrimeiroAcesso() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="senha">Nova senha</Label>
+              <Label htmlFor="senha">Crie sua senha</Label>
               <CampoSenha
                 id="senha"
                 autoComplete="new-password"
@@ -186,7 +186,7 @@ function PrimeiroAcesso() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmacao">Confirme a senha</Label>
+              <Label htmlFor="confirmacao">Digite a senha de novo</Label>
               <CampoSenha
                 id="confirmacao"
                 autoComplete="new-password"
@@ -208,7 +208,7 @@ function PrimeiroAcesso() {
             ) : null}
             <Button type="submit" className="w-full" disabled={enviando}>
               {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
-              Criar senha e entrar
+              Cadastrar senha
             </Button>
             <div className="flex justify-between text-sm">
               <button
