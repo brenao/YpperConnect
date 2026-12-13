@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
  * realizado informado, o índice de custo (CPI) e a estimativa no término.
  */
 export function PainelValorAgregado({
+  pro = true,
   projetoId,
   capex,
   moeda,
@@ -36,6 +37,8 @@ export function PainelValorAgregado({
   gerencia,
   onSalvo,
 }: {
+  /** No Essencial, só o investimento; SPI, CPI e estimativa são do Pro. */
+  pro?: boolean;
   projetoId: string;
   capex: number | string | null;
   moeda: string | null;
@@ -65,6 +68,25 @@ export function PainelValorAgregado({
       </div>
     );
   };
+
+  if (!pro) {
+    return (
+      <div className="panel p-4">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">Investimento</p>
+        <p
+          className={cn(
+            "mt-1 font-mono text-2xl font-semibold",
+            ev.orcamento === null && "text-muted-foreground",
+          )}
+        >
+          {v(ev.orcamento)}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Orçamento (CAPEX). Índices de prazo e custo (SPI e CPI) no plano Pro.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="panel p-4">

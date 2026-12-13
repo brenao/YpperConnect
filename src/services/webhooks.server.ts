@@ -125,6 +125,9 @@ export async function dispararWebhook(
 ): Promise<void> {
   try {
     const sb = await admin();
+    // Webhooks são do plano Pro: no Essencial, nada é enviado.
+    const pro = await sb.rpc("empresa_pro", { p_tenant: tenantId });
+    if (pro.data !== true) return;
     const { data: ws, error } = await sb
       .from("webhooks")
       .select("id, url, segredo")

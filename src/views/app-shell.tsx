@@ -32,10 +32,12 @@ import {
   UserCog,
   Network,
   ChevronDown,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
 import { cn } from "@/lib/utils";
+import { planoPro, rotaExigePro } from "@/models/plano";
 import { NewTicketDialog } from "./new-ticket-dialog";
 import { ThemeToggle } from "./theme-toggle";
 import { minhasPermissoesFn, usuarioAtualFn } from "@/services/cadastros.functions";
@@ -72,43 +74,42 @@ const CONTADOR: Partial<Record<string, (r: ResumoPortfolio) => number>> = {
   "/paralisados": (r) => r.paralisado,
 };
 
+interface ItemMenu {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+}
+
 /**
- * A ordem do menu é a da jornada, não a do histórico do produto.
+ * Menu por assunto: ITSM, Projetos e Administração, cada um recolhível.
  *
- * Visão diretoria vem primeiro porque é a tela inicial de quem tem
- * acesso a ela — a raiz redireciona para lá. Um item de menu que é o
- * destino padrão e aparece no meio da lista faz a pessoa procurar onde
- * já está.
- *
- * As três listas de projeto vêm na ordem do ciclo de vida: o que
- * aguarda decisão, o que está andando, o que parou. A matriz fecha o
- * bloco porque é a única que olha as três ao mesmo tempo — ela não é
- * mais uma lista, é a visão de cima delas.
+ * Dentro de cada grupo, a ordem é a da jornada. Em Projetos, a Visão
+ * diretoria vem primeiro (é a tela inicial de quem tem acesso a ela) e
+ * as listas seguem o ciclo de vida: andando, aguardando decisão, parado.
  */
-const nav = [
-  { to: "/diretoria", label: "Visão diretoria", icon: PieChart },
+const navItsm: ItemMenu[] = [
   { to: "/", label: "Visão geral", icon: LayoutDashboard },
   { to: "/chamados", label: "Chamados", icon: Ticket },
-  { to: "/mudancas", label: "Mudanças", icon: GitPullRequestArrow },
-  { to: "/problemas", label: "Problemas", icon: SearchCode },
-  { to: "/ativos", label: "Ativos", icon: HardDrive },
-  /**
-   * Os rótulos das três listas repetiam "Projetos" e o do meio não
-   * cabia na barra — virava "Projetos em andame…", que é pior do que
-   * um nome curto. Lado a lado, o contexto já diz que são projetos: o
-   * que distingue cada item é o estado, e é ele que fica visível.
-   */
-  { to: "/backlog", label: "Backlog", icon: Inbox },
-  { to: "/projetos", label: "Proj. em Andamento", icon: GanttChartSquare },
-  { to: "/paralisados", label: "Paralisados", icon: PauseCircle },
-  { to: "/matriz", label: "Matriz de priorização", icon: Grid2x2 },
-  { to: "/recursos", label: "Recursos e capacidade", icon: Users },
   { to: "/catalogo", label: "Catálogo de serviços", icon: Boxes },
   { to: "/conhecimento", label: "Base de conhecimento", icon: BookOpen },
+  { to: "/problemas", label: "Problemas", icon: SearchCode },
+  { to: "/mudancas", label: "Mudanças", icon: GitPullRequestArrow },
+  { to: "/ativos", label: "Ativos", icon: HardDrive },
   { to: "/governanca", label: "Governança ITIL", icon: ShieldCheck },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
   { to: "/assistente", label: "Assistente IA", icon: Sparkles },
-] as const;
+];
+
+const navProjetos: ItemMenu[] = [
+  { to: "/diretoria", label: "Visão diretoria", icon: PieChart },
+  { to: "/projetos", label: "Em andamento", icon: GanttChartSquare },
+  { to: "/backlog", label: "Backlog", icon: Inbox },
+  { to: "/paralisados", label: "Paralisados", icon: PauseCircle },
+  { to: "/matriz", label: "Matriz de priorização", icon: Grid2x2 },
+  { to: "/recursos", label: "Recursos e capacidade", icon: Users },
+];
+
+const nav: ItemMenu[] = [...navItsm, ...navProjetos];
 
 /**
  * Administração em grupo, com uma página por assunto.
@@ -166,57 +167,128 @@ const navAdministracao = [
   },
 ] as const;
 
+/** Item já resolvido para o menu: contador, etiqueta Pro e link externo. */
+interface ItemGrupo {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  contador?: number | null;
+  pro?: boolean;
+  /** Link para fora do sistema (portal de chamados). */
+  href?: string;
+}
+
+function lerAberto(chave: string, padrao: boolean): boolean {
+  try {
+    const v = window.localStorage.getItem(`menu-${chave}`);
+    return v === null ? padrao : v === "1";
+  } catch {
+    return padrao;
+  }
+}
+
+function itemAtivo(to: string, pathname: string): boolean {
+  return to === "/" ? pathname === "/" : pathname.startsWith(to);
+}
+
 /**
  * Grupo recolhível do menu. Abre sozinho quando a página atual é dele,
- * para a pessoa ver onde está; fora dele, abre e fecha pelo título.
+ * para a pessoa ver onde está; fora dele, abre e fecha pelo título e o
+ * navegador lembra a escolha.
  */
-function GrupoAdministracao({
+function GrupoMenu({
+  chave,
+  titulo,
+  icone: Icone,
   itens,
   pathname,
+  abertoPadrao,
 }: {
-  itens: readonly (typeof navAdministracao)[number][];
+  chave: string;
+  titulo: string;
+  icone: LucideIcon;
+  itens: ItemGrupo[];
   pathname: string;
+  abertoPadrao: boolean;
 }) {
-  const dentro = itens.some((i) => pathname.startsWith(i.to));
-  const [aberto, setAberto] = useState(dentro);
+  const dentro = itens.some((i) => itemAtivo(i.to, pathname));
+  const [aberto, setAberto] = useState(abertoPadrao);
+  useEffect(() => setAberto(lerAberto(chave, abertoPadrao)), [chave, abertoPadrao]);
   const expandido = aberto || dentro;
+
+  function alternar() {
+    const novo = !expandido;
+    setAberto(novo);
+    try {
+      window.localStorage.setItem(`menu-${chave}`, novo ? "1" : "0");
+    } catch {
+      /* navegador sem armazenamento: só não lembra */
+    }
+  }
 
   return (
     <div>
       <button
         type="button"
-        onClick={() => setAberto((v) => !v)}
+        onClick={alternar}
         aria-expanded={expandido}
         className={cn(
-          "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+          "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
           dentro
             ? "text-sidebar-foreground"
             : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
         )}
       >
-        <Settings className="size-4" />
-        Administração
+        <Icone className="size-4" />
+        {titulo}
         <ChevronDown
           className={cn("ml-auto size-4 transition-transform", expandido ? "" : "-rotate-90")}
         />
       </button>
       {expandido ? (
         <div className="ml-5 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-2">
-          {itens.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
-                pathname.startsWith(item.to)
-                  ? "bg-sidebar-accent text-sidebar-primary"
-                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-              )}
-            >
-              <item.icon className="size-4" />
-              {item.label}
-            </Link>
-          ))}
+          {itens.map((item) => {
+            const ativo = itemAtivo(item.to, pathname);
+            const classe = cn(
+              "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
+              ativo
+                ? "bg-sidebar-accent text-sidebar-primary"
+                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+            );
+            const conteudo = (
+              <>
+                <item.icon className="size-4 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.pro ? (
+                  <span
+                    title="Disponível no plano Pro"
+                    className="shrink-0 rounded border border-primary/40 px-1 text-[10px] font-semibold uppercase leading-4 text-primary"
+                  >
+                    Pro
+                  </span>
+                ) : item.contador ? (
+                  <span
+                    aria-label={`${item.contador} projeto(s)`}
+                    className={cn(
+                      "shrink-0 font-mono text-xs tabular-nums",
+                      ativo ? "text-sidebar-primary/70" : "text-muted-foreground/60",
+                    )}
+                  >
+                    {item.contador}
+                  </span>
+                ) : null}
+              </>
+            );
+            return item.href ? (
+              <a key={item.to} href={item.href} className={classe}>
+                {conteudo}
+              </a>
+            ) : (
+              <Link key={item.to} to={item.to} className={classe}>
+                {conteudo}
+              </Link>
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -399,6 +471,20 @@ export function AppShell({
   const visibleNav =
     PORTAL_CHAMADOS === "" ? permitidos : permitidos.filter((item) => item.to !== "/");
 
+  // Etiqueta "Pro" nas telas do Pro quando a empresa está no Essencial.
+  const semPro = sessao.data?.plano ? !planoPro(sessao.data.plano) : false;
+  const resolver = (itens: ItemMenu[]): ItemGrupo[] =>
+    itens
+      .filter((i) => visibleNav.some((v) => v.to === i.to))
+      .map((i) => ({
+        to: i.to,
+        label: i.label,
+        icon: i.icon,
+        contador: contadorDe(i.to),
+        pro: semPro && rotaExigePro(i.to),
+        ...(i.to === "/chamados" && PORTAL_CHAMADOS !== "" ? { href: PORTAL_CHAMADOS } : {}),
+      }));
+
   /**
    * O número ao lado do rótulo, quando há um.
    *
@@ -413,6 +499,8 @@ export function AppShell({
     const n = fn(resumo.data);
     return n > 0 ? n : null;
   }
+  const grupoItsm = resolver(navItsm);
+  const grupoProjetos = resolver(navProjetos);
 
   return (
     <div className="flex min-h-screen">
@@ -432,64 +520,40 @@ export function AppShell({
           ref={navRef}
           className="-mr-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-2 [scrollbar-width:thin]"
         >
-          {visibleNav.map((item) => {
-            const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
-            const contador = contadorDe(item.to);
-
-            const classe = cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-              active
-                ? "bg-sidebar-accent text-sidebar-primary"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-            );
-
-            /**
-             * O número fica discreto e alinhado à direita.
-             *
-             * Sem badge colorido de propósito: badge é vocabulário de
-             * "tem coisa nova para você", e aqui é só volume. Quem
-             * precisa saber quantos projetos há não precisa ser
-             * interrompido por isso.
-             *
-             * Fonte monoespaçada para os números não dançarem na
-             * vertical quando um item tem 9 e o de baixo tem 14.
-             */
-            const conteudo = (
-              <>
-                <item.icon className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {contador !== null ? (
-                  <span
-                    aria-label={`${contador} projeto(s)`}
-                    className={cn(
-                      "shrink-0 font-mono text-xs tabular-nums",
-                      active ? "text-sidebar-primary/70" : "text-muted-foreground/60",
-                    )}
-                  >
-                    {contador}
-                  </span>
-                ) : null}
-              </>
-            );
-
-            // Chamados sai do sistema quando há portal: <a> e não <Link>,
-            // senão o router tentaria casar a URL com uma rota daqui.
-            if (item.to === "/chamados" && PORTAL_CHAMADOS !== "") {
-              return (
-                <a key={item.to} href={PORTAL_CHAMADOS} className={classe}>
-                  {conteudo}
-                </a>
-              );
-            }
-
-            return (
-              <Link key={item.to} to={item.to} className={classe}>
-                {conteudo}
-              </Link>
-            );
-          })}
+          {grupoItsm.length > 0 ? (
+            <GrupoMenu
+              chave="itsm"
+              titulo="ITSM"
+              icone={Ticket}
+              itens={grupoItsm}
+              pathname={pathname}
+              abertoPadrao
+            />
+          ) : null}
+          {grupoProjetos.length > 0 ? (
+            <GrupoMenu
+              chave="projetos"
+              titulo="Projetos"
+              icone={GanttChartSquare}
+              itens={grupoProjetos}
+              pathname={pathname}
+              abertoPadrao
+            />
+          ) : null}
           {adminPermitidos.length > 0 ? (
-            <GrupoAdministracao itens={adminPermitidos} pathname={pathname} />
+            <GrupoMenu
+              chave="administracao"
+              titulo="Administração"
+              icone={Settings}
+              itens={adminPermitidos.map((i) => ({
+                to: i.to,
+                label: i.label,
+                icon: i.icon,
+                pro: semPro && rotaExigePro(i.to),
+              }))}
+              pathname={pathname}
+              abertoPadrao={false}
+            />
           ) : null}
           {sessao.data?.afiliado ? (
             <Link

@@ -35,6 +35,7 @@ import { ProjectSchedule } from "@/views/project-schedule";
 import { ProjectTasks } from "@/views/project-tasks";
 import { ProjectBaseline } from "@/views/project-baseline";
 import { PainelValorAgregado } from "@/views/project-evm";
+import { sessaoFn } from "@/services/sessao.functions";
 import { ProjectCoach } from "@/views/project-coach";
 import { PainelAtencoes, PainelAtualizacoes, PainelRiscos } from "@/views/project-registros";
 import { PainelAcessos } from "@/views/project-acessos";
@@ -112,6 +113,8 @@ function DetalheProjeto() {
   const router = useRouter();
   const qc = useQueryClient();
 
+  const sessaoPlano = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
+  const pro = sessaoPlano.data?.plano?.nivel === "pro";
   const q = useQuery({
     queryKey: ["projeto", projectId],
     queryFn: () => detalheProjetoFn({ data: { id: projectId } }),
@@ -512,6 +515,7 @@ function DetalheProjeto() {
               informação. Com CAPEX e custo realizado, vira valor agregado
               (SPI e CPI). */}
           <PainelValorAgregado
+            pro={pro}
             projetoId={projectId}
             capex={projeto.capex}
             moeda={projeto.moeda}

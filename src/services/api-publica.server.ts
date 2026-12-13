@@ -78,6 +78,17 @@ export async function autenticar(request: Request): Promise<ContextoApi> {
       "Chave inválida, revogada ou sem administrador ativo.",
     );
 
+  // API é do plano Pro: no Essencial a chave existe, mas não responde.
+  const pro = await getSupabaseAdmin().rpc("empresa_pro", { p_tenant: k["tenant_id"] as string });
+  if (pro.error) throw new Error(pro.error.message);
+  if (pro.data !== true) {
+    throw new ErroApi(
+      403,
+      "plano_sem_api",
+      "A API faz parte do plano Pro. O administrador pode mudar de plano em Assinatura.",
+    );
+  }
+
   // Limite por chave: protege a empresa (e a plataforma) de integração em laço.
   const uso = await getSupabaseAdmin().rpc("contar_uso_api", { p_chave: k["chave_id"] as string });
   if (!uso.error && typeof uso.data === "number" && uso.data > LIMITE_POR_MINUTO) {

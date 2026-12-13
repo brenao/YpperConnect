@@ -47,3 +47,19 @@ export const definirExigir2faFn = createServerFn({ method: "POST" })
     if (error) throw new Error(error.code === "42501" ? "Só administradores." : error.message);
     return { ok: true };
   });
+
+/** Último acesso de cada membro da empresa (Administração › Usuários). Só administrador. */
+export const acessosUsuariosFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { getUsuarioAtual } = await import("@/services/current-user.server");
+  const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+  const ctx = await getUsuarioAtual();
+  const { data, error } = await getSupabaseServerClient().rpc("acessos_usuarios", {
+    p_tenant: ctx.tenantId,
+  });
+  if (error) throw new Error(error.code === "42501" ? "Só administradores." : error.message);
+  const acessos: Record<string, string | null> = {};
+  for (const r of (data ?? []) as { usuario_id: string; ultimo_acesso: string | null }[]) {
+    acessos[r.usuario_id] = r.ultimo_acesso;
+  }
+  return acessos;
+});

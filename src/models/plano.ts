@@ -55,12 +55,55 @@ export function moduloDaRota(caminho: string): ModuloComercial | null {
   return null;
 }
 
-/** A rota está no plano? (IA conta como módulo: Pro ou add-on.) */
-export function rotaNoPlano(caminho: string, plano: SituacaoPlano): boolean {
+/**
+ * Telas do plano Pro. No Essencial elas aparecem no menu com a etiqueta
+ * "Pro" e, ao abrir, levam para a Assinatura (mudar de plano).
+ *
+ * ITSM Pro: Problemas, Mudanças, Ativos, Governança ITIL, Relatórios,
+ * API e webhooks (Integrações), exigir 2FA (Segurança), Personalização.
+ * Projetos Pro: Backlog, Matriz de priorização, Recursos e capacidade,
+ * Visão diretoria (com EVM). EVM no projeto e importação do MS Project
+ * também são Pro (conferidos nas próprias telas).
+ */
+const ROTAS_PRO = [
+  "/problemas",
+  "/mudancas",
+  "/ativos",
+  "/governanca",
+  "/relatorios",
+  "/backlog",
+  "/matriz",
+  "/recursos",
+  "/diretoria",
+  "/administracao/integracoes",
+  "/administracao/seguranca",
+  "/administracao/personalizacao",
+];
+
+/** A rota é do plano Pro? */
+export function rotaExigePro(caminho: string): boolean {
+  return ROTAS_PRO.some(
+    (r) => caminho === r || caminho.startsWith(`${r}/`) || caminho.startsWith(`${r}_`),
+  );
+}
+
+/** A empresa está num plano Pro? */
+export function planoPro(plano: SituacaoPlano): boolean {
+  return plano.nivel === "pro";
+}
+
+/** O módulo da rota foi contratado? (IA conta como módulo: Pro ou add-on.) */
+export function rotaNoModulo(caminho: string, plano: SituacaoPlano): boolean {
   const modulo = moduloDaRota(caminho);
   if (!modulo) return true;
   if (modulo === "ia") return plano.ia;
   return plano.modulos.includes(modulo);
+}
+
+/** A rota está no plano: módulo contratado e, se for do Pro, plano Pro. */
+export function rotaNoPlano(caminho: string, plano: SituacaoPlano): boolean {
+  if (!rotaNoModulo(caminho, plano)) return false;
+  return !rotaExigePro(caminho) || planoPro(plano);
 }
 
 export const SEM_PLANO: SituacaoPlano = {
@@ -98,3 +141,46 @@ export function paraSituacaoPlano(j: Record<string, unknown> | null | undefined)
     encerraEm: (j["encerra_em"] as string | null | undefined) ?? null,
   };
 }
+
+/** Nome da tela do Pro, para a mensagem da Assinatura. */
+export const NOME_RECURSO_PRO: Record<string, string> = {
+  "/problemas": "Gestão de problemas",
+  "/mudancas": "Gestão de mudanças",
+  "/ativos": "Ativos (CMDB)",
+  "/governanca": "Governança ITIL",
+  "/relatorios": "Relatórios ITIL",
+  "/backlog": "Backlog de projetos",
+  "/matriz": "Matriz de priorização",
+  "/recursos": "Recursos e capacidade",
+  "/diretoria": "Visão diretoria",
+  "/administracao/integracoes": "API e webhooks",
+  "/administracao/seguranca": "Exigir verificação em duas etapas",
+  "/administracao/personalizacao": "Personalização",
+};
+
+export function nomeRecursoPro(caminho: string): string | null {
+  const chave = Object.keys(NOME_RECURSO_PRO).find(
+    (r) => caminho === r || caminho.startsWith(`${r}/`) || caminho.startsWith(`${r}_`),
+  );
+  return chave ? (NOME_RECURSO_PRO[chave] ?? null) : null;
+}
+
+/** O que o Pro acrescenta ao Essencial, por módulo (Assinatura e site). */
+export const PRO_INCLUI: Record<"itsm" | "projetos", string[]> = {
+  itsm: [
+    "Problemas e mudanças (CAB)",
+    "Ativos (CMDB)",
+    "Governança ITIL",
+    "Relatórios ITIL (MTTR, FCR, CSV)",
+    "API e webhooks",
+    "Exigir 2FA e personalização",
+    "IA incluída",
+  ],
+  projetos: [
+    "Backlog e matriz de priorização",
+    "Recursos e capacidade",
+    "Visão diretoria e EVM (SPI e CPI)",
+    "Importação do MS Project",
+    "IA incluída (coach de projeto)",
+  ],
+};

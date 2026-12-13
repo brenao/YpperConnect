@@ -88,6 +88,7 @@ import {
   type SistemaUpdateInput,
   type AtivoInput,
 } from "@/services/cadastros.functions";
+import { acessosUsuariosFn } from "@/services/seguranca.functions";
 import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
 /** Radix não aceita SelectItem com value vazio. */
@@ -757,7 +758,7 @@ function SystemDialog({ system, trigger }: { system?: Sistema; trigger: ReactNod
 // ---------------------------------------------------------------------- tela
 
 /** Recortes que os cartões aplicam sobre a lista de usuários. */
-type FiltroCartao = "todos" | "admins" | "atendentes";
+type FiltroCartao = "todos" | "admins" | "atendentes" | "nunca";
 
 /**
  * Cartão de indicador que também filtra.
@@ -815,6 +816,7 @@ function TabelaUsuarios({
   onAlternar,
   onGerarLink,
   gerandoLink,
+  acessoDe,
 }: {
   usuarios: Usuario[];
   isAdmin: boolean;
@@ -824,6 +826,8 @@ function TabelaUsuarios({
   onAlternar: (id: string, ativo: boolean) => void;
   onGerarLink: (id: string) => void;
   gerandoLink: boolean;
+  /** Último acesso: data, null (nunca acessou) ou undefined (não sabemos). */
+  acessoDe: (id: string) => string | null | undefined;
 }) {
   return (
     <div className="overflow-x-auto">
@@ -836,6 +840,7 @@ function TabelaUsuarios({
             <th className="px-4 py-2 font-medium">Perfil de acesso</th>
             <th className="px-4 py-2 font-medium">Origem</th>
             <th className="px-4 py-2 font-medium">Situação</th>
+            <th className="px-4 py-2 font-medium">Último acesso</th>
             <th className="px-4 py-2" />
           </tr>
         </thead>
@@ -890,6 +895,9 @@ function TabelaUsuarios({
                   <span className="text-muted-foreground">Inativo</span>
                 )}
               </td>
+              <td className="whitespace-nowrap px-4 py-2">
+                <UltimoAcesso valor={acessoDe(u.id)} />
+              </td>
               <td className="px-4 py-2">
                 {isAdmin ? (
                   <span className="flex justify-end gap-1">
@@ -940,6 +948,30 @@ function TabelaUsuarios({
  * A tela mostra dois grupos com o mesmo formato (quem já é recurso e
  * quem não é); um componente só evita duas cópias do mesmo markup.
  */
+/** "Hoje, 14:05", "ontem", "12/11/2026" ou "Nunca acessou". */
+function UltimoAcesso({ valor }: { valor: string | null | undefined }) {
+  if (valor === undefined) return <span className="text-muted-foreground">—</span>;
+  if (valor === null) return <span className="text-warning">Nunca acessou</span>;
+  const d = new Date(valor);
+  const hoje = new Date();
+  const dias = Math.floor(
+    (new Date(hoje.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000,
+  );
+  const texto =
+    dias === 0
+      ? `Hoje, ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+      : dias === 1
+        ? "Ontem"
+        : dias < 7
+          ? `Há ${dias} dias`
+          : d.toLocaleDateString("pt-BR");
+  return (
+    <span className="text-muted-foreground" title={d.toLocaleString("pt-BR")}>
+      {texto}
+    </span>
+  );
+}
+
 function BlocoUsuarios({
   titulo,
   rotulo,
@@ -1002,6 +1034,13 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
   });
 
   const isAdmin = usuario.data?.admin ?? false;
+  const acessos = useQuery({
+    queryKey: ["acessos-usuarios"],
+    queryFn: () => acessosUsuariosFn(),
+    enabled: isAdmin && secao === "usuarios",
+  });
+  const acessoDe = (id: string): string | null | undefined =>
+    acessos.data && id in acessos.data ? acessos.data[id] : undefined;
 
   /**
    * Edita feriados e localidades.
@@ -1134,6 +1173,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
       .filter((u) => {
         if (filtroCartao === "admins") return u.admin;
         if (filtroCartao === "atendentes") return u.equipeId !== null;
+        if (filtroCartao === "nunca") return acessoDe(u.id) === null;
         return true;
       })
       .filter(
@@ -1143,7 +1183,8 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
           texto(u.email).toLowerCase().includes(q) ||
           texto(u.departamento).toLowerCase().includes(q),
       );
-  }, [usuarios, busca, mostrarInativos, filtroCartao]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuarios, busca, mostrarInativos, filtroCartao, acessos.data]);
 
   /**
    * Dois blocos: quem já recebe tarefa e quem ainda não.
@@ -1183,6 +1224,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
     onAlternar: (id: string, ativo: boolean) => alternarUsuario.mutate({ id, ativo }),
     onGerarLink: (id: string) => gerarLink.mutate(id),
     gerandoLink: gerarLink.isPending,
+    acessoDe,
   };
 
   function abrirEdicao(u: Usuario) {
@@ -1222,7 +1264,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
 
       {/* Os cartões filtram a lista de usuários: só fazem sentido aqui. */}
       {secao === "usuarios" ? (
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <div className={cn("mb-4 grid gap-3", isAdmin ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
           <CartaoFiltro
             label="Usuários"
             value={String(usuarios.filter((u) => u.ativo).length)}
@@ -1244,6 +1286,19 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
             ativo={filtroCartao === "atendentes"}
             onClick={() => alternarCartao("atendentes")}
           />
+          {isAdmin ? (
+            <CartaoFiltro
+              label="Nunca acessaram"
+              value={
+                acessos.data
+                  ? String(usuarios.filter((u) => u.ativo && acessoDe(u.id) === null).length)
+                  : "—"
+              }
+              hint="ainda não entraram no sistema"
+              ativo={filtroCartao === "nunca"}
+              onClick={() => alternarCartao("nunca")}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -1285,7 +1340,13 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
 
             {filtroCartao !== "todos" ? (
               <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                Mostrando apenas {filtroCartao === "admins" ? "administradores" : "atendentes"}.
+                Mostrando apenas{" "}
+                {filtroCartao === "admins"
+                  ? "administradores"
+                  : filtroCartao === "nunca"
+                    ? "quem nunca acessou (use a chave para gerar um link de acesso)"
+                    : "atendentes"}
+                .
                 <button
                   type="button"
                   onClick={() => setFiltroCartao("todos")}

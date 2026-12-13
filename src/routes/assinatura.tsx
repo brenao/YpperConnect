@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, Loader2 } from "lucide-react";
+import { CreditCard, Loader2, Sparkles } from "lucide-react";
 import { AppShell } from "@/views/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { sessaoFn } from "@/services/sessao.functions";
-import type { SituacaoPlano } from "@/models/plano";
+import { nomeRecursoPro, PRO_INCLUI, type SituacaoPlano } from "@/models/plano";
 import { TrocaPlano } from "@/views/troca-plano";
 
 export const Route = createFileRoute("/assinatura")({
   head: () => ({ meta: [{ title: "Assinatura · BeagleOne" }] }),
+  validateSearch: (s: Record<string, unknown>): { recurso?: string } =>
+    typeof s["recurso"] === "string" ? { recurso: s["recurso"] } : {},
   component: Assinatura,
 });
 
@@ -59,6 +61,8 @@ function mensagem(p: SituacaoPlano): string {
 function Assinatura() {
   const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
   const p = sessao.data?.plano;
+  const { recurso } = Route.useSearch();
+  const nomeRecurso = recurso ? nomeRecursoPro(recurso) : null;
 
   return (
     <AppShell title="Assinatura" subtitle="Plano, módulos e usuários contratados">
@@ -68,6 +72,37 @@ function Assinatura() {
         </p>
       ) : (
         <div className="max-w-2xl space-y-4">
+          {p.nivel !== "pro" && (nomeRecurso || p.nivel === "essencial") ? (
+            <section className="panel border-primary/40 p-5">
+              <p className="flex items-center gap-2 font-semibold">
+                <Sparkles className="size-4 text-primary" />
+                {nomeRecurso
+                  ? `${nomeRecurso} faz parte do plano Pro`
+                  : "O que o plano Pro acrescenta"}
+              </p>
+              <div className="mt-3 grid gap-4 text-sm sm:grid-cols-2">
+                {(["itsm", "projetos"] as const)
+                  .filter((m) => p.modulos.length === 0 || p.modulos.includes(m))
+                  .map((m) => (
+                    <div key={m}>
+                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                        {m === "itsm" ? "ITSM Pro" : "Projetos Pro"}
+                      </p>
+                      <ul className="mt-1.5 space-y-1">
+                        {PRO_INCLUI[m].map((x) => (
+                          <li key={x}>· {x}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {sessao.data?.admin
+                  ? "Para liberar, escolha um plano Pro em “Mudar de plano”, abaixo."
+                  : "Peça ao administrador da empresa para mudar para um plano Pro."}
+              </p>
+            </section>
+          ) : null}
           <section className="panel p-5">
             <div className="flex items-center gap-3">
               <CreditCard className="size-5 text-primary" />

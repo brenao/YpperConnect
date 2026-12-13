@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, FileUp, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { importarCronogramaFn } from "@/services/projetos.functions";
 import { lerCsvCronograma, MODELO_CSV, type LeituraCsv } from "@/services/importar-cronograma";
 import { msProjectParaCsv, pareceMsProject } from "@/services/importar-msproject";
 import { cn } from "@/lib/utils";
+import { sessaoFn } from "@/services/sessao.functions";
 
 /**
  * Traz um cronograma de fora, em CSV.
@@ -40,6 +41,8 @@ export function DialogoImportarCsv({
   temTarefas: boolean;
 }) {
   const qc = useQueryClient();
+  const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
+  const pro = sessao.data?.plano?.nivel === "pro";
   const [aberto, setAberto] = useState(false);
   const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
   const [csv, setCsv] = useState<string | null>(null);
@@ -115,6 +118,21 @@ export function DialogoImportarCsv({
 
     // XML do MS Project vira o mesmo CSV: mesma conferência, mesma gravação.
     if (pareceMsProject(file.name, texto)) {
+      if (!pro) {
+        setCsv(null);
+        setLeitura({
+          linhas: [],
+          erros: [
+            {
+              linha: null,
+              mensagem:
+                "A importação do MS Project faz parte do plano Pro. No Essencial, importe o cronograma em CSV.",
+            },
+          ],
+          avisos: [],
+        });
+        return;
+      }
       const r = msProjectParaCsv(texto);
       if (!r.csv) {
         setCsv(null);

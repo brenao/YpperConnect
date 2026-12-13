@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { rotaNoPlano, SEM_PLANO, type SituacaoPlano } from "@/models/plano";
+import { rotaNoModulo, SEM_PLANO, type SituacaoPlano } from "@/models/plano";
 
 /**
  * Server functions de sessão: login, logout, troca de empresa e o
@@ -84,7 +84,7 @@ export const sessaoFn = createServerFn({ method: "GET" }).handler(
     // Perfil de acesso (o que a pessoa pode) ∩ plano (o que a empresa comprou).
     const modulos = [
       ...new Set(["/", ...ctx.modulos, ...(ctx.admin ? MODULOS_SEMPRE_DO_ADMIN : [])]),
-    ].filter((m) => rotaNoPlano(m, ctx.plano));
+    ].filter((m) => rotaNoModulo(m, ctx.plano));
 
     return {
       estado: "ok",

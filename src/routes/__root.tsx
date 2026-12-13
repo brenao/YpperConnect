@@ -12,7 +12,7 @@ import appCss from "../styles.css?url";
 import { ThemeProvider } from "../lib/theme";
 import { Toaster } from "../components/ui/sonner";
 import { sessaoFn } from "../services/sessao.functions";
-import { rotaNoPlano } from "@/models/plano";
+import { planoPro, rotaExigePro, rotaNoPlano } from "@/models/plano";
 import { AvisoSemConexao, TelaErroInesperado, TelaNaoEncontrada } from "@/views/pagina-erro";
 
 /** Rotas abertas: não exigem sessão. */
@@ -68,6 +68,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // Plano: sem acesso, ou rota de módulo não contratado, vai para a
     // assinatura. Administração e plataforma ficam abertas para regularizar.
     const caminho = location.pathname;
+    // Tela do Pro numa empresa Essencial: leva para a Assinatura, que
+    // mostra o que o Pro inclui e como mudar de plano.
+    if (rotaExigePro(caminho) && !planoPro(sessao.plano)) {
+      throw redirect({ to: "/assinatura", search: { recurso: caminho } });
+    }
     const livre = ["/assinatura", "/administracao", "/permissoes", "/plataforma"].some((r) =>
       caminho.includes(r),
     );
