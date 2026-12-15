@@ -44,22 +44,54 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { messages } = (await request.json()) as { messages?: unknown };
-        if (!Array.isArray(messages)) {
-          return new Response("Mensagens são obrigatórias", { status: 400 });
+        // Só quem está logado e tem a IA no plano (Pro ou add-on). Sem
+        // isto, qualquer um na internet gastaria a chave de IA da empresa.
+        const texto = (msg: string, status: number) =>
+          new Response(msg, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
+        try {
+          const { getUsuarioAtual } = await import("@/services/current-user.server");
+          const ctx = await getUsuarioAtual();
+          const { rotaNoPlano } = await import("@/models/plano");
+          if (!rotaNoPlano("/assistente", ctx.plano)) {
+            return texto("O assistente de IA faz parte do plano Pro ou do add-on de IA.", 403);
+          }
+        } catch {
+          return texto("Sua sessão expirou. Entre de novo para usar o assistente.", 401);
         }
 
-        const gateway = createAiProvider();
+        const { messages } = (await request.json()) as { messages?: unknown };
+        if (!Array.isArray(messages) || messages.length > 60) {
+          return texto("Mensagens são obrigatórias", 400);
+        }
 
-        const result = streamText({
-          model: gateway(AI_MODEL),
-          system: SYSTEM_PROMPT,
-          messages: await convertToModelMessages(messages as UIMessage[]),
-        });
+        let gateway: ReturnType<typeof createAiProvider>;
+        try {
+          gateway = createAiProvider();
+        } catch (e) {
+          console.error("[assistente] IA sem configuração:", e);
+          return texto(
+            "O assistente de IA ainda não foi configurado nesta instalação. Avise a equipe BeagleOne.",
+            503,
+          );
+        }
 
-        return result.toUIMessageStreamResponse({
-          originalMessages: messages as UIMessage[],
-        });
+        try {
+          const result = streamText({
+            model: gateway(AI_MODEL),
+            system: SYSTEM_PROMPT,
+            messages: await convertToModelMessages(messages as UIMessage[]),
+          });
+          return result.toUIMessageStreamResponse({
+            originalMessages: messages as UIMessage[],
+            onError: (e) => {
+              console.error("[assistente] falha da IA:", e);
+              return "O assistente não respondeu agora. Tente de novo em instantes.";
+            },
+          });
+        } catch (e) {
+          console.error("[assistente] falha ao chamar a IA:", e);
+          return texto("O assistente não respondeu agora. Tente de novo em instantes.", 502);
+        }
       },
     },
   },
