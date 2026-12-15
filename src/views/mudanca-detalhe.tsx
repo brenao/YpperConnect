@@ -7,7 +7,9 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
   Link2,
+  Paperclip,
   Loader2,
   Pencil,
   Play,
@@ -49,7 +51,13 @@ import {
   cancelavel,
   editavel,
   fmtData,
+  fmtTamanho,
+  nivelAtual,
+  PLANO_MUDANCA_LABEL,
+  TAMANHO_MAXIMO_ANEXO,
+  type AnexoMudanca,
   type Mudanca,
+  type PlanoMudanca,
 } from "@/models/mudancas";
 import {
   cancelarMudancaFn,
@@ -60,6 +68,13 @@ import {
   enviarMudancaFn,
   iniciarMudancaFn,
   vincularChamadoMudancaFn,
+  desvincularProjetoMudancaFn,
+  excluirAnexoMudancaFn,
+  linkAnexoMudancaFn,
+  listarProjetosParaMudancaFn,
+  prepararAnexoMudancaFn,
+  registrarAnexoMudancaFn,
+  vincularProjetoMudancaFn,
 } from "@/services/mudancas.functions";
 import { cn } from "@/lib/utils";
 import { AtivosVinculados } from "@/views/ativos-vinculados";
@@ -78,7 +93,7 @@ export function DetalheMudancaSheet({
   mudanca: m,
   conflitos,
   nomes,
-  sistemaNome,
+  sistemasNomes,
   equipeNome,
   meuId,
   isTi,
@@ -88,7 +103,7 @@ export function DetalheMudancaSheet({
   mudanca: Mudanca | null;
   conflitos: Mudanca[];
   nomes: Map<string, string>;
-  sistemaNome: string | null;
+  sistemasNomes: string[];
   equipeNome: string | null;
   meuId: string | null;
   isTi: boolean;
@@ -154,8 +169,36 @@ export function DetalheMudancaSheet({
     onError: erro("Não foi possível desvincular"),
   });
 
+  const projetos = useQuery({
+    queryKey: ["mudanca-projetos"],
+    queryFn: () => listarProjetosParaMudancaFn(),
+    enabled: !!m && isTi,
+  });
+  const vincularProjeto = useMutation({
+    mutationFn: (projetoId: string) => vincularProjetoMudancaFn({ data: { id: m!.id, projetoId } }),
+    onSuccess: atualizar,
+    onError: erro("Não foi possível ligar a demanda"),
+  });
+  const desvincularProjeto = useMutation({
+    mutationFn: (projetoId: string) =>
+      desvincularProjetoMudancaFn({ data: { id: m!.id, projetoId } }),
+    onSuccess: atualizar,
+    onError: erro("Não foi possível desligar a demanda"),
+  });
+
   const meuVoto = m?.aprovadores.find((a) => a.usuarioId === meuId);
-  const souAprovadorPendente = m?.status === "em_aprovacao" && meuVoto?.decisao === "pendente";
+  const nivel = m ? nivelAtual(m.aprovadores) : null;
+  const souAprovadorPendente =
+    m?.status === "em_aprovacao" && meuVoto?.decisao === "pendente" && meuVoto.ordem === nivel;
+  const aguardoNivelAnterior =
+    m?.status === "em_aprovacao" &&
+    meuVoto?.decisao === "pendente" &&
+    nivel !== null &&
+    meuVoto.ordem > nivel;
+  const niveis = m ? [...new Set(m.aprovadores.map((a) => a.ordem))].sort((a, b) => a - b) : [];
+  const podeAnexar = !!m && isTi && editavel(m.status);
+  const anexosDe = (plano: PlanoMudanca) =>
+    (detalhe.data?.anexos ?? []).filter((a) => a.plano === plano);
   const ocupado = enviar.isPending || aprovar.isPending || iniciar.isPending;
 
   return (
@@ -200,6 +243,11 @@ export function DetalheMudancaSheet({
                       <X className="size-4" /> Rejeitar
                     </Button>
                   </>
+                ) : null}
+                {aguardoNivelAnterior ? (
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Clock className="size-3.5" /> Você vota depois que o nível {nivel} aprovar.
+                  </p>
                 ) : null}
                 {isTi && editavel(m.status) ? (
                   <>
@@ -268,7 +316,7 @@ export function DetalheMudancaSheet({
                   <div>
                     <p className="font-medium text-foreground">Janela em conflito</p>
                     <p className="text-muted-foreground">
-                      No mesmo sistema e no mesmo horário:{" "}
+                      Nos mesmos sistemas e no mesmo horário:{" "}
                       {conflitos
                         .map((c) => `${c.codigo} (${STATUS_MUDANCA_LABEL[c.status]})`)
                         .join(", ")}
@@ -282,7 +330,9 @@ export function DetalheMudancaSheet({
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
                 <Dado rotulo="Risco">{RISCO_MUDANCA_LABEL[m.risco]}</Dado>
                 <Dado rotulo="Impacto">{IMPACTO_MUDANCA_LABEL[m.impacto]}</Dado>
-                <Dado rotulo="Sistema">{sistemaNome ?? "—"}</Dado>
+                <Dado rotulo={sistemasNomes.length > 1 ? "Sistemas" : "Sistema"}>
+                  {sistemasNomes.length ? sistemasNomes.join(", ") : "—"}
+                </Dado>
                 <Dado rotulo="Equipe">{equipeNome ?? "—"}</Dado>
                 <Dado rotulo="Responsável">
                   {m.responsavelId ? (nomes.get(m.responsavelId) ?? "—") : "—"}
@@ -300,9 +350,23 @@ export function DetalheMudancaSheet({
               </dl>
 
               <Bloco titulo="O que muda e por quê" texto={m.descricao} />
-              <Bloco titulo="Plano de implantação" texto={m.planoImplantacao} />
-              <Bloco titulo="Plano de retorno" texto={m.planoRetorno} />
-              <Bloco titulo="Plano de testes" texto={m.planoTeste} />
+              {(
+                [
+                  ["implantacao", m.planoImplantacao],
+                  ["teste", m.planoTeste],
+                  ["retorno", m.planoRetorno],
+                ] as [PlanoMudanca, string | null][]
+              ).map(([plano, texto]) => (
+                <BlocoPlano
+                  key={plano}
+                  mudancaId={m.id}
+                  plano={plano}
+                  texto={texto}
+                  anexos={anexosDe(plano)}
+                  podeAnexar={podeAnexar}
+                  onMudou={atualizar}
+                />
+              ))}
               {m.resultado ? (
                 <Bloco titulo="Resultado (revisão pós-implantação)" texto={m.resultado} />
               ) : null}
@@ -311,37 +375,58 @@ export function DetalheMudancaSheet({
               {m.tipo !== "padrao" ? (
                 <section>
                   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Aprovadores {m.tipo === "emergencial" ? "· basta um" : "· todos"}
+                    Aprovação em níveis{" "}
+                    {m.tipo === "emergencial" ? "· basta uma aprovação" : "· todos aprovam"}
                   </h3>
                   {m.aprovadores.length === 0 ? (
                     <p className="text-xs text-muted-foreground">Nenhum aprovador escolhido.</p>
                   ) : (
-                    <ul className="space-y-1.5">
-                      {m.aprovadores.map((a) => (
-                        <li key={a.usuarioId} className="flex items-start gap-2">
-                          {a.decisao === "aprovada" ? (
-                            <CheckCircle2 className="mt-0.5 size-4 text-success" />
-                          ) : a.decisao === "rejeitada" ? (
-                            <XCircle className="mt-0.5 size-4 text-destructive" />
-                          ) : (
-                            <Clock className="mt-0.5 size-4 text-muted-foreground" />
-                          )}
-                          <div>
-                            <span>{nomes.get(a.usuarioId) ?? "—"}</span>
-                            <span className="ml-2 text-xs text-muted-foreground">
-                              {a.decisao === "pendente"
-                                ? m.status === "em_aprovacao"
-                                  ? "aguardando"
-                                  : "—"
-                                : `${a.decisao === "aprovada" ? "aprovou" : "rejeitou"} em ${fmtData(a.decididoEm)}`}
-                            </span>
-                            {a.comentario ? (
-                              <p className="text-xs text-muted-foreground">“{a.comentario}”</p>
+                    <ol className="space-y-3">
+                      {niveis.map((n) => (
+                        <li key={n}>
+                          <p className="mb-1 flex items-center gap-2 text-xs font-medium">
+                            Nível {n}
+                            {m.status === "em_aprovacao" && n === nivel ? (
+                              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary">
+                                votando agora
+                              </span>
                             ) : null}
-                          </div>
+                          </p>
+                          <ul className="space-y-1.5 border-l border-border pl-3">
+                            {m.aprovadores
+                              .filter((a) => a.ordem === n)
+                              .map((a) => (
+                                <li key={a.usuarioId} className="flex items-start gap-2">
+                                  {a.decisao === "aprovada" ? (
+                                    <CheckCircle2 className="mt-0.5 size-4 text-success" />
+                                  ) : a.decisao === "rejeitada" ? (
+                                    <XCircle className="mt-0.5 size-4 text-destructive" />
+                                  ) : (
+                                    <Clock className="mt-0.5 size-4 text-muted-foreground" />
+                                  )}
+                                  <div>
+                                    <span>{nomes.get(a.usuarioId) ?? "—"}</span>
+                                    <span className="ml-2 text-xs text-muted-foreground">
+                                      {a.decisao === "pendente"
+                                        ? m.status === "em_aprovacao"
+                                          ? n === nivel
+                                            ? "aguardando"
+                                            : "na fila"
+                                          : "—"
+                                        : `${a.decisao === "aprovada" ? "aprovou" : "rejeitou"} em ${fmtData(a.decididoEm)}`}
+                                    </span>
+                                    {a.comentario ? (
+                                      <p className="text-xs text-muted-foreground">
+                                        “{a.comentario}”
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                </li>
+                              ))}
+                          </ul>
                         </li>
                       ))}
-                    </ul>
+                    </ol>
                   )}
                 </section>
               ) : null}
@@ -412,6 +497,60 @@ export function DetalheMudancaSheet({
                 ) : null}
               </section>
 
+              {/* ---------------------------------------- demandas ligadas */}
+              <section>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Demandas e projetos ligados
+                </h3>
+                {(detalhe.data?.projetos.length ?? 0) === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhum.</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {detalhe.data!.projetos.map((p) => (
+                      <li key={p.id} className="flex items-center gap-2">
+                        <Link
+                          to="/projetos/$projectId"
+                          params={{ projectId: p.id }}
+                          className="min-w-0 flex-1 truncate text-primary hover:underline"
+                        >
+                          {p.nome}
+                        </Link>
+                        {isTi ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-6"
+                            title="Desligar"
+                            onClick={() => desvincularProjeto.mutate(p.id)}
+                          >
+                            <Trash2 className="size-3 text-muted-foreground" />
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {isTi ? (
+                  <select
+                    className="mt-2 h-8 w-full max-w-xs rounded-md border border-border bg-background px-2 text-xs"
+                    value=""
+                    aria-label="Ligar demanda ou projeto"
+                    onChange={(e) => {
+                      if (e.target.value) vincularProjeto.mutate(e.target.value);
+                    }}
+                  >
+                    <option value="">Ligar demanda ou projeto…</option>
+                    {(projetos.data ?? [])
+                      .filter((p) => !detalhe.data?.projetos.some((x) => x.id === p.id))
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nome}
+                        </option>
+                      ))}
+                  </select>
+                ) : null}
+              </section>
+
               {/* ------------------------------------------ ativos afetados */}
               <AtivosVinculados
                 alvo="mudanca"
@@ -462,6 +601,146 @@ export function DetalheMudancaSheet({
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Plano (texto) com os arquivos anexados e o envio de novos. */
+function BlocoPlano({
+  mudancaId,
+  plano,
+  texto,
+  anexos,
+  podeAnexar,
+  onMudou,
+}: {
+  mudancaId: string;
+  plano: PlanoMudanca;
+  texto: string | null;
+  anexos: AnexoMudanca[];
+  podeAnexar: boolean;
+  onMudou: () => void;
+}) {
+  const [enviando, setEnviando] = useState(false);
+  const [baixando, setBaixando] = useState<string | null>(null);
+  const excluir = useMutation({
+    mutationFn: (anexoId: string) => excluirAnexoMudancaFn({ data: { anexoId } }),
+    onSuccess: onMudou,
+    onError: (e: Error) => toast.error("Não foi possível excluir", { description: e.message }),
+  });
+
+  async function enviar(arquivos: FileList | null) {
+    if (!arquivos?.length) return;
+    setEnviando(true);
+    try {
+      for (const f of Array.from(arquivos)) {
+        if (f.size > TAMANHO_MAXIMO_ANEXO) {
+          toast.error(`${f.name}: o limite é de 25 MB por arquivo.`);
+          continue;
+        }
+        const { caminho, url } = await prepararAnexoMudancaFn({
+          data: { id: mudancaId, nome: f.name },
+        });
+        const r = await fetch(url, {
+          method: "PUT",
+          headers: { "content-type": f.type || "application/octet-stream", "x-upsert": "false" },
+          body: f,
+        });
+        if (!r.ok) throw new Error(`Falha ao enviar ${f.name} (${r.status}).`);
+        await registrarAnexoMudancaFn({
+          data: {
+            id: mudancaId,
+            plano,
+            nome: f.name,
+            caminho,
+            tamanho: f.size,
+            tipoMime: f.type || null,
+          },
+        });
+      }
+      onMudou();
+    } catch (e) {
+      toast.error("Não foi possível anexar", {
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function baixar(a: AnexoMudanca) {
+    setBaixando(a.id);
+    try {
+      const { url } = await linkAnexoMudancaFn({ data: { anexoId: a.id } });
+      window.open(url, "_blank", "noopener");
+    } catch (e) {
+      toast.error("Não foi possível abrir o arquivo", {
+        description: e instanceof Error ? e.message : undefined,
+      });
+    } finally {
+      setBaixando(null);
+    }
+  }
+
+  return (
+    <section>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {PLANO_MUDANCA_LABEL[plano]}
+      </h3>
+      <p className="whitespace-pre-wrap">{texto?.trim() ? texto : "—"}</p>
+      {anexos.length ? (
+        <ul className="mt-2 space-y-1">
+          {anexos.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 text-xs">
+              <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
+              <button
+                type="button"
+                className="min-w-0 truncate text-primary hover:underline"
+                onClick={() => void baixar(a)}
+                disabled={baixando === a.id}
+              >
+                {a.nome}
+              </button>
+              <span className="shrink-0 text-muted-foreground">{fmtTamanho(a.tamanho)}</span>
+              {baixando === a.id ? (
+                <Loader2 className="size-3 animate-spin" />
+              ) : (
+                <Download className="size-3 text-muted-foreground" aria-hidden />
+              )}
+              {podeAnexar ? (
+                <button
+                  type="button"
+                  className="ml-auto rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                  aria-label={`Excluir ${a.nome}`}
+                  onClick={() => excluir.mutate(a.id)}
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {podeAnexar ? (
+        <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-primary/60 hover:text-foreground">
+          {enviando ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <Paperclip className="size-3.5" />
+          )}
+          {enviando ? "Enviando..." : "Anexar arquivo"}
+          <input
+            type="file"
+            multiple
+            className="sr-only"
+            disabled={enviando}
+            onChange={(e) => {
+              void enviar(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      ) : null}
+    </section>
   );
 }
 

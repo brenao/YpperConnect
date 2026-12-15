@@ -39,7 +39,8 @@ const ROTAS_POR_MODULO: Record<ModuloComercial, string[]> = {
     "/governanca",
     "/relatorios",
   ],
-  projetos: ["/projetos", "/backlog", "/paralisados", "/matriz", "/recursos", "/diretoria"],
+  // A Visão diretoria não é de um módulo só: consolida ITSM e Projetos.
+  projetos: ["/projetos", "/backlog", "/paralisados", "/matriz", "/recursos"],
   ia: ["/assistente"],
 };
 
@@ -179,7 +180,7 @@ export const PRO_INCLUI: Record<"itsm" | "projetos", string[]> = {
   projetos: [
     "Backlog e matriz de priorização",
     "Recursos e capacidade",
-    "Visão diretoria e EVM (SPI e CPI)",
+    "Visão diretoria (ITSM e Projetos) e EVM (SPI e CPI)",
     "Importação do MS Project",
     "IA incluída (coach de projeto)",
   ],

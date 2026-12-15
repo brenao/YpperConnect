@@ -67,6 +67,7 @@ const Novo = z.object({
   urgencia: z.enum(URGENCIAS),
   equipeId: z.string().nullable().optional(),
   origem: z.enum(ORIGENS).optional(),
+  incidentes: z.array(z.string().uuid()).max(100).optional(),
 });
 
 export type NovoChamadoInput = z.infer<typeof Novo>;
@@ -176,4 +177,31 @@ export const confirmarSolucaoFn = createServerFn({ method: "POST" })
       await avisarChamado("reaberto", data.id, ctx.id, { texto: data.motivo });
     }
     return { ok: true };
+  });
+/** Incidentes para ligar a um problema novo (busca por código ou título). */
+export const buscarIncidentesFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ termo: z.string().trim().max(100) }).parse(d))
+  .handler(async ({ data }) => {
+    const { getUsuarioAtual } = await import("@/services/current-user.server");
+    const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+    const ctx = await getUsuarioAtual();
+    let q = getSupabaseServerClient()
+      .from("chamados")
+      .select("id, codigo, titulo, status, problema_vinculado_id")
+      .eq("tenant_id", ctx.tenantId)
+      .eq("tipo", "incidente")
+      .is("excluido_em", null)
+      .order("criado_em", { ascending: false })
+      .limit(15);
+    const t = data.termo.replace(/[%,()]/g, " ").trim();
+    if (t) q = q.or(`codigo.ilike.%${t}%,titulo.ilike.%${t}%`);
+    const { data: linhas, error } = await q;
+    if (error) throw new Error(error.message);
+    return (linhas ?? []).map((l) => ({
+      id: l.id as string,
+      codigo: l.codigo as string,
+      titulo: l.titulo as string,
+      status: l.status as string,
+      jaTemProblema: l.problema_vinculado_id !== null,
+    }));
   });

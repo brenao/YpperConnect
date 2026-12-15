@@ -97,9 +97,10 @@ export const diretoriaFn = createServerFn({ method: "GET" })
       metricasProjetos,
       carteiraProjetos,
       projetosPorGerente,
+      metricasItil,
     } = await import("@/repositories/indicadores.repo");
 
-    const [chamados, serie, prioridade, tipo, status, equipe, projetos, carteira, gerentes] =
+    const [chamados, serie, prioridade, tipo, status, equipe, projetos, carteira, gerentes, itil] =
       await Promise.all([
         metricasChamados(data),
         serieCriadosAtendidos(data),
@@ -110,11 +111,23 @@ export const diretoriaFn = createServerFn({ method: "GET" })
         metricasProjetos(),
         carteiraProjetos(),
         projetosPorGerente(),
+        metricasItil(),
       ]);
 
     // A carteira e a carga por gerente ignoram o filtro de período de
     // propósito: são a foto do portfólio inteiro, não do recorte.
-    return { chamados, serie, prioridade, tipo, status, equipe, projetos, carteira, gerentes };
+    return {
+      chamados,
+      serie,
+      prioridade,
+      tipo,
+      status,
+      equipe,
+      projetos,
+      carteira,
+      gerentes,
+      itil,
+    };
   });
 
 const FiltroPortfolioSchema = z.object({

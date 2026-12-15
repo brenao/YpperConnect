@@ -37,6 +37,17 @@ select t.alfa, '00000000-0000-0000-0000-0000000031ee', 'cliente',
 create temp table m (nome text primary key, id uuid);
 grant select, insert on m to authenticated;
 
+-- Incidente para ligar as mudancas (mudanca precisa de um vinculo para ser enviada).
+create temp table inc (id uuid);
+grant select on inc to authenticated;
+with n as (
+  insert into public.chamados (tenant_id, prefixo, titulo, descricao, tipo, impacto, urgencia,
+                               prioridade, solicitante_id, origem, prazo_sla)
+  select t.alfa, 'INC', 'Firewall instavel', 'Quedas', 'incidente', 'medio', 'media', 'P3',
+         '00000000-0000-0000-0000-0000000031cc', 'portal', now() + interval '1 day' from t
+  returning id)
+insert into inc select id from n;
+
 set local role authenticated;
 create or replace function pg_temp.como(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true);
@@ -82,6 +93,8 @@ select t.alfa, m.id, u from t, m,
        unnest(array['00000000-0000-0000-0000-0000000031aa',
                     '00000000-0000-0000-0000-0000000031dd']::uuid[]) as u
  where m.nome = 'normal';
+insert into public.mudanca_chamados (tenant_id, mudanca_id, chamado_id)
+select t.alfa, m.id, inc.id from t, m, inc where m.nome = 'normal';
 
 -- 6
 select is(public.enviar_mudanca((select id from m where nome = 'normal')), 'em_aprovacao',
@@ -173,6 +186,8 @@ select t.alfa, m.id, u from t, m,
        unnest(array['00000000-0000-0000-0000-0000000031aa',
                     '00000000-0000-0000-0000-0000000031dd']::uuid[]) as u
  where m.nome = 'emergencial';
+insert into public.mudanca_chamados (tenant_id, mudanca_id, chamado_id)
+select t.alfa, m.id, inc.id from t, m, inc where m.nome = 'emergencial';
 select public.enviar_mudanca((select id from m where nome = 'emergencial'));
 
 select pg_temp.como('00000000-0000-0000-0000-0000000031dd');
@@ -219,6 +234,8 @@ with n as (
   select t.alfa, 'Reiniciar servidor de impressao', 'Rotina mensal', 'padrao', 'baixo', 'Reiniciar',
          'Nao se aplica', now(), now() + interval '10 minutes' from t returning id)
 insert into m select 'padrao', id from n;
+insert into public.mudanca_chamados (tenant_id, mudanca_id, chamado_id)
+select t.alfa, m.id, inc.id from t, m, inc where m.nome = 'padrao';
 
 -- 28
 select is(public.enviar_mudanca((select id from m where nome = 'padrao')), 'aprovada',

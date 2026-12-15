@@ -110,7 +110,7 @@ function Mudancas() {
         (m) =>
           m.codigo.toLowerCase().includes(termo) ||
           m.titulo.toLowerCase().includes(termo) ||
-          (m.sistemaId && (nomeSistema.get(m.sistemaId) ?? "").toLowerCase().includes(termo)),
+          m.sistemaIds.some((x) => (nomeSistema.get(x) ?? "").toLowerCase().includes(termo)),
       );
     if (filtro === "agenda")
       l = [...l].sort((a, b) => Date.parse(a.inicioPrevisto!) - Date.parse(b.inicioPrevisto!));
@@ -262,7 +262,9 @@ function Mudancas() {
                       ) : null}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {m.sistemaId ? (nomeSistema.get(m.sistemaId) ?? "—") : "Sem sistema"}
+                      {m.sistemaIds.length
+                        ? m.sistemaIds.map((x) => nomeSistema.get(x) ?? "—").join(", ")
+                        : "Sem sistema"}
                       {m.responsavelId ? ` · ${nomes.get(m.responsavelId) ?? ""}` : ""}
                     </span>
                   </span>
@@ -302,7 +304,7 @@ function Mudancas() {
         mudanca={atual}
         conflitos={atual && !ENCERRADAS.has(atual.status) ? conflitosDeJanela(atual, todas) : []}
         nomes={nomes}
-        sistemaNome={atual?.sistemaId ? (nomeSistema.get(atual.sistemaId) ?? null) : null}
+        sistemasNomes={(atual?.sistemaIds ?? []).map((x) => nomeSistema.get(x) ?? "—")}
         equipeNome={atual?.equipeId ? (nomeEquipe.get(atual.equipeId) ?? null) : null}
         meuId={meuId}
         isTi={isTi}

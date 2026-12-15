@@ -30,6 +30,8 @@ select t.alfa, '00000000-0000-0000-0000-0000000034dd', 'interno',
   from t;
 
 -- Problema + 2 incidentes abertos + 1 ja resolvido, todos ligados.
+-- (Montagem direta: o caminho da tela e criar_problema, testado no 45.)
+select set_config('app.criando_problema', '1', true);
 create temp table c (nome text primary key, id uuid);
 grant select on c to authenticated;
 with n as (
@@ -58,6 +60,8 @@ with n as (
          '00000000-0000-0000-0000-0000000034dd', 'portal', now() + interval '1 day' from t
   returning id)
 insert into c select 'inc_solto', id from n;
+
+select set_config('app.criando_problema', '', true);
 
 set local role authenticated;
 create or replace function pg_temp.como(p uuid) returns void language sql as $$

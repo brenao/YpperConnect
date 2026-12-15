@@ -7,7 +7,8 @@ import type { TipoNotificacao } from "@/repositories/notificacoes.repo";
  *
  *   evento                  | quem recebe
  *   ------------------------|------------------------------------------
- *   enviada para aprovação  | os aprovadores
+ *   enviada para aprovação  | os aprovadores do nível que vota agora
+ *   nível aprovado          | os aprovadores do nível seguinte
  *   aprovada / rejeitada    | o solicitante e o responsável
  *
  * Quem fez a ação não recebe. Falha de e-mail nunca desfaz a ação.
@@ -53,7 +54,12 @@ export async function avisarMudanca(
     let corpo: string;
 
     if (evento === "enviada") {
-      para = m.aprovadores.map((a) => a.usuarioId);
+      // Só o nível que vota agora (o próximo é avisado quando este terminar).
+      const { nivelAtual } = await import("@/models/mudancas");
+      const nivel = nivelAtual(m.aprovadores);
+      para = m.aprovadores
+        .filter((a) => a.decisao === "pendente" && a.ordem === nivel)
+        .map((a) => a.usuarioId);
       tipo = "mudanca_aprovacao";
       assunto = `${ref} · aguarda a sua aprovação`;
       corpo =

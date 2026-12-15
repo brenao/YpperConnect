@@ -248,6 +248,8 @@ export interface NovoChamado {
   solicitanteId?: string | undefined;
   equipeId?: string | null | undefined;
   origem?: OrigemChamado | undefined;
+  /** Problema: os incidentes que ele investiga (pelo menos um). */
+  incidentes?: string[] | undefined;
 }
 
 /**
@@ -267,6 +269,9 @@ export async function criarChamado(
 ): Promise<{ id: string; numero: number; codigo: string; responsavelId: string | null }> {
   if (dados.tipo === "problema" && !ctx.admin && ctx.equipeId === null) {
     throw new ErroDominio("Usuários finais não podem abrir Problemas");
+  }
+  if (dados.tipo === "problema" && !dados.incidentes?.length) {
+    throw new ErroDominio("Escolha pelo menos um incidente para o problema.");
   }
   if (!dados.titulo.trim()) throw new ErroDominio("Título é obrigatório");
   if (!dados.descricao.trim()) throw new ErroDominio("Descrição é obrigatória");
@@ -291,29 +296,34 @@ export async function criarChamado(
   const responsavelId = roteamento.responsavelId;
   const equipeId = dados.equipeId ?? roteamento.equipeId;
 
-  const { data: r, error } = await getSupabaseServerClient().rpc("abrir_chamado", {
-    p: {
-      tenant_id: ctx.tenantId,
-      prefixo: PREFIXO_TIPO[dados.tipo],
-      titulo: dados.titulo.trim(),
-      descricao: dados.descricao.trim(),
-      tipo: dados.tipo,
-      categoria_id: dados.categoriaId ?? null,
-      servico_id: dados.servicoId ?? null,
-      sistema_id: dados.sistemaId ?? null,
-      impacto: dados.impacto,
-      urgencia: dados.urgencia,
-      prioridade,
-      solicitante_id: dados.solicitanteId ?? ctx.id,
-      responsavel_id: responsavelId,
-      equipe_id: equipeId,
-      origem: dados.origem ?? "portal",
-      criado_em: criadoEm.toISOString(),
-      prazo_resposta: prazoResposta.toISOString(),
-      prazo_sla: prazoSla.toISOString(),
-      resumo_criacao: `${dados.tipo} · ${prioridade}${regime.vinteQuatroSete ? " · 24x7" : ""}`,
+  // Problema nasce já ligado aos incidentes (criar_problema faz tudo junto).
+  const { data: r, error } = await getSupabaseServerClient().rpc(
+    dados.tipo === "problema" ? "criar_problema" : "abrir_chamado",
+    {
+      ...(dados.tipo === "problema" ? { p_incidentes: dados.incidentes } : {}),
+      p: {
+        tenant_id: ctx.tenantId,
+        prefixo: PREFIXO_TIPO[dados.tipo],
+        titulo: dados.titulo.trim(),
+        descricao: dados.descricao.trim(),
+        tipo: dados.tipo,
+        categoria_id: dados.categoriaId ?? null,
+        servico_id: dados.servicoId ?? null,
+        sistema_id: dados.sistemaId ?? null,
+        impacto: dados.impacto,
+        urgencia: dados.urgencia,
+        prioridade,
+        solicitante_id: dados.solicitanteId ?? ctx.id,
+        responsavel_id: responsavelId,
+        equipe_id: equipeId,
+        origem: dados.origem ?? "portal",
+        criado_em: criadoEm.toISOString(),
+        prazo_resposta: prazoResposta.toISOString(),
+        prazo_sla: prazoSla.toISOString(),
+        resumo_criacao: `${dados.tipo} · ${prioridade}${regime.vinteQuatroSete ? " · 24x7" : ""}`,
+      },
     },
-  });
+  );
   if (error) falha(error);
 
   const criado = r as { id: string; numero: number; codigo: string };

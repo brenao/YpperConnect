@@ -102,7 +102,6 @@ const navItsm: ItemMenu[] = [
 ];
 
 const navProjetos: ItemMenu[] = [
-  { to: "/diretoria", label: "Visão diretoria", icon: PieChart },
   { to: "/projetos", label: "Em andamento", icon: GanttChartSquare },
   { to: "/backlog", label: "Backlog", icon: Inbox },
   { to: "/paralisados", label: "Paralisados", icon: PauseCircle },
@@ -110,7 +109,10 @@ const navProjetos: ItemMenu[] = [
   { to: "/recursos", label: "Recursos e capacidade", icon: Users },
 ];
 
-const nav: ItemMenu[] = [...navItsm, ...navProjetos];
+/** Fora dos grupos: consolida ITSM e Projetos. */
+const itemDiretoria: ItemMenu = { to: "/diretoria", label: "Visão diretoria", icon: PieChart };
+
+const nav: ItemMenu[] = [itemDiretoria, ...navItsm, ...navProjetos];
 
 /**
  * Administração em grupo, com uma página por assunto.
@@ -521,6 +523,28 @@ export function AppShell({
           ref={navRef}
           className="-mr-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-2 [scrollbar-width:thin]"
         >
+          {visibleNav.some((v) => v.to === "/diretoria") ? (
+            <Link
+              to="/diretoria"
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                pathname.startsWith("/diretoria")
+                  ? "bg-sidebar-accent text-sidebar-primary"
+                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+              )}
+            >
+              <PieChart className="size-4" />
+              <span className="flex-1">Visão diretoria</span>
+              {semPro ? (
+                <span
+                  title="Disponível no plano Pro"
+                  className="rounded border border-primary/40 px-1 text-[10px] font-semibold uppercase leading-4 text-primary"
+                >
+                  Pro
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
           {grupoItsm.length > 0 ? (
             <GrupoMenu
               chave="itsm"

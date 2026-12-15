@@ -99,6 +99,8 @@ export const ocupaAgenda = (s: StatusMudanca) =>
 
 export interface AprovadorMudanca {
   usuarioId: string;
+  /** Nível na hierarquia de aprovação: o 1 vota primeiro, depois o 2... */
+  ordem: number;
   decisao: DecisaoAprovador;
   comentario: string | null;
   decididoEm: string | null;
@@ -112,7 +114,10 @@ export interface Mudanca {
   tipo: TipoMudanca;
   risco: RiscoMudanca;
   impacto: ImpactoMudanca;
+  /** Primeiro sistema (compatibilidade). Use sistemaIds. */
   sistemaId: string | null;
+  /** Todos os sistemas afetados. */
+  sistemaIds: string[];
   servicoId: string | null;
   solicitanteId: string;
   responsavelId: string | null;
@@ -146,23 +151,62 @@ export interface ChamadoLigado {
   status: string;
 }
 
+export interface ProjetoLigado {
+  id: string;
+  nome: string;
+  status: string;
+}
+
+export const PLANOS_MUDANCA = ["implantacao", "teste", "retorno"] as const;
+export type PlanoMudanca = (typeof PLANOS_MUDANCA)[number];
+export const PLANO_MUDANCA_LABEL: Record<PlanoMudanca, string> = {
+  implantacao: "Plano de implantação",
+  teste: "Plano de testes",
+  retorno: "Plano de retorno",
+};
+
+export interface AnexoMudanca {
+  id: string;
+  plano: PlanoMudanca;
+  nome: string;
+  tamanho: number;
+  criadoEm: string;
+}
+
 export interface DetalheMudanca {
   historico: EventoMudanca[];
   chamados: ChamadoLigado[];
+  projetos: ProjetoLigado[];
+  anexos: AnexoMudanca[];
 }
 
+/** Nível que vota agora (o menor com pendência); null se ninguém está pendente. */
+export function nivelAtual(aprovadores: AprovadorMudanca[]): number | null {
+  const pend = aprovadores.filter((a) => a.decisao === "pendente").map((a) => a.ordem);
+  return pend.length ? Math.min(...pend) : null;
+}
+
+/** Tamanho legível: 820 KB, 3,4 MB. */
+export function fmtTamanho(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
+export const TAMANHO_MAXIMO_ANEXO = 25 * 1024 * 1024;
+
 /**
- * Outras mudanças no mesmo sistema com janela sobreposta. Só contam as
+ * Outras mudanças em algum dos mesmos sistemas com janela sobreposta. Só contam as
  * que ocupam a agenda (em aprovação, aprovadas ou em execução).
  */
 export function conflitosDeJanela(m: Mudanca, todas: Mudanca[]): Mudanca[] {
-  if (!m.sistemaId || !m.inicioPrevisto || !m.fimPrevisto) return [];
+  if (m.sistemaIds.length === 0 || !m.inicioPrevisto || !m.fimPrevisto) return [];
   const ini = Date.parse(m.inicioPrevisto);
   const fim = Date.parse(m.fimPrevisto);
+  const meus = new Set(m.sistemaIds);
   return todas.filter(
     (o) =>
       o.id !== m.id &&
-      o.sistemaId === m.sistemaId &&
+      o.sistemaIds.some((s) => meus.has(s)) &&
       ocupaAgenda(o.status) &&
       o.inicioPrevisto !== null &&
       o.fimPrevisto !== null &&

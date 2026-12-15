@@ -613,3 +613,54 @@ export async function portfolio(f: FiltroPortfolio = {}): Promise<ProjetoPortfol
   );
   return linhas.map((l) => ({ ...l, atrasado: paraBool(l.atrasado) }));
 }
+
+/** ITIL na visão diretoria: problemas e mudanças. */
+export interface MetricasItil {
+  problemasAbertos: number;
+  mudancasEmAprovacao: number;
+  mudancasProximos7Dias: number;
+  mudancasConcluidas30Dias: number;
+  mudancasFalharam30Dias: number;
+}
+
+export async function metricasItil(): Promise<MetricasItil> {
+  const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+  const sb = getSupabaseServerClient();
+  const tenant = await tenantAtual();
+  const agora = new Date();
+  const em7 = new Date(agora.getTime() + 7 * 86_400_000).toISOString();
+  const ha30 = new Date(agora.getTime() - 30 * 86_400_000).toISOString();
+  const contar = async (
+    q: PromiseLike<{ count: number | null; error: { message: string } | null }>,
+  ): Promise<number> => {
+    const r = await q;
+    if (r.error) throw new Error(`Falha ao calcular indicador ITIL: ${r.error.message}`);
+    return r.count ?? 0;
+  };
+  const base = (t: "chamados" | "mudancas") =>
+    sb.from(t).select("id", { count: "exact", head: true }).eq("tenant_id", tenant);
+  const [problemas, aprovacao, proximas, concluidas, falharam] = await Promise.all([
+    contar(
+      base("chamados")
+        .eq("tipo", "problema")
+        .is("excluido_em", null)
+        .not("status", "in", "(resolvido,fechado)"),
+    ),
+    contar(base("mudancas").eq("status", "em_aprovacao")),
+    contar(
+      base("mudancas")
+        .in("status", ["aprovada", "em_execucao"])
+        .gte("inicio_previsto", agora.toISOString())
+        .lte("inicio_previsto", em7),
+    ),
+    contar(base("mudancas").eq("status", "concluida").gte("fim_real", ha30)),
+    contar(base("mudancas").eq("status", "falhou").gte("fim_real", ha30)),
+  ]);
+  return {
+    problemasAbertos: problemas,
+    mudancasEmAprovacao: aprovacao,
+    mudancasProximos7Dias: proximas,
+    mudancasConcluidas30Dias: concluidas,
+    mudancasFalharam30Dias: falharam,
+  };
+}

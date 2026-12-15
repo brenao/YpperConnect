@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Sparkles, Loader2 } from "lucide-react";
+import { Plus, Sparkles, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +32,11 @@ import {
   type RecordType,
   type Urgency,
 } from "@/models/itsm-types";
-import { criarChamadoFn, type NovoChamadoInput } from "@/services/chamados.functions";
+import {
+  buscarIncidentesFn,
+  criarChamadoFn,
+  type NovoChamadoInput,
+} from "@/services/chamados.functions";
 import { listarServicosFn, listarSistemasFn, usuarioAtualFn } from "@/services/cadastros.functions";
 import { PriorityBadge } from "./badges";
 
@@ -135,6 +139,16 @@ function DialogoNovoChamado({
   const [sistemaId, setSistemaId] = useState<string>(SEM_SELECAO);
   const [impacto, setImpacto] = useState<Impact>("medio");
   const [urgencia, setUrgencia] = useState<Urgency>("media");
+  // Problema: incidentes que ele investiga (pelo menos um).
+  const [incidentes, setIncidentes] = useState<{ id: string; codigo: string; titulo: string }[]>(
+    [],
+  );
+  const [buscaInc, setBuscaInc] = useState("");
+  const resultadoInc = useQuery({
+    queryKey: ["busca-incidentes", buscaInc],
+    queryFn: () => buscarIncidentesFn({ data: { termo: buscaInc } }),
+    enabled: open && tipo === "problema",
+  });
 
   const prioridade = resolvePriority(impacto, urgencia);
   const sistemaObrigatorio = requiresSystem(tipo);
@@ -171,6 +185,8 @@ function DialogoNovoChamado({
     setTitulo("");
     setDescricao("");
     setSistemaId(SEM_SELECAO);
+    setIncidentes([]);
+    setBuscaInc("");
   }
 
   function submit() {
@@ -180,6 +196,10 @@ function DialogoNovoChamado({
     }
     if (descricao.trim().length < 5) {
       toast.error("Descreva o que aconteceu com pelo menos 5 caracteres.");
+      return;
+    }
+    if (tipo === "problema" && incidentes.length === 0) {
+      toast.error("Escolha pelo menos um incidente que este problema vai investigar.");
       return;
     }
     if (sistemaObrigatorio && sistemaId === SEM_SELECAO) {
@@ -199,6 +219,7 @@ function DialogoNovoChamado({
       urgencia,
       equipeId: servicoSelecionado?.equipeId ?? null,
       origem: "portal",
+      ...(tipo === "problema" ? { incidentes: incidentes.map((i) => i.id) } : {}),
     });
   }
 
@@ -241,6 +262,79 @@ function DialogoNovoChamado({
                 </SelectContent>
               </Select>
             </div>
+
+            {tipo === "problema" ? (
+              <div className="grid gap-2">
+                <Label htmlFor="busca-incidente">
+                  Incidentes relacionados <span className="text-destructive">*</span>
+                </Label>
+                <p className="-mt-1 text-xs text-muted-foreground">
+                  O problema investiga a causa raiz de incidentes. Escolha pelo menos um.
+                </p>
+                {incidentes.length ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {incidentes.map((i) => (
+                      <span
+                        key={i.id}
+                        className="flex items-center gap-1 rounded-full border border-border bg-muted/50 py-0.5 pl-2.5 pr-1 text-xs"
+                      >
+                        <span className="font-mono">{i.codigo}</span>
+                        <span className="max-w-40 truncate">{i.titulo}</span>
+                        <button
+                          type="button"
+                          className="rounded-full p-0.5 hover:bg-muted"
+                          aria-label={`Tirar ${i.codigo}`}
+                          onClick={() => setIncidentes((l) => l.filter((x) => x.id !== i.id))}
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <Input
+                  id="busca-incidente"
+                  value={buscaInc}
+                  onChange={(e) => setBuscaInc(e.target.value)}
+                  placeholder="Busque pelo código ou título do incidente"
+                />
+                <div className="max-h-40 overflow-y-auto rounded-md border border-border p-1">
+                  {resultadoInc.isPending ? (
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">Buscando...</p>
+                  ) : (resultadoInc.data ?? []).filter(
+                      (r) => !incidentes.some((x) => x.id === r.id),
+                    ).length === 0 ? (
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                      Nenhum incidente encontrado.
+                    </p>
+                  ) : (
+                    (resultadoInc.data ?? [])
+                      .filter((r) => !incidentes.some((x) => x.id === r.id))
+                      .map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+                          onClick={() =>
+                            setIncidentes((l) => [
+                              ...l,
+                              { id: r.id, codigo: r.codigo, titulo: r.titulo },
+                            ])
+                          }
+                        >
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {r.codigo}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{r.titulo}</span>
+                          {r.jaTemProblema ? (
+                            <span className="text-[10px] text-warning">já tem problema</span>
+                          ) : null}
+                        </button>
+                      ))
+                  )}
+                </div>
+              </div>
+            ) : null}
 
             {sistemaObrigatorio && (
               <div className="grid gap-2">

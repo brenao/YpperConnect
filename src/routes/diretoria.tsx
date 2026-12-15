@@ -42,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { diretoriaFn, portfolioFn } from "@/services/indicadores.functions";
+import { sessaoFn } from "@/services/sessao.functions";
 import { cn } from "@/lib/utils";
 import { SEMAFORO_CLASSE, semaforoIndice, valorAgregado } from "@/services/projeto-metricas";
 
@@ -180,6 +181,11 @@ const ORDEM_STATUS: ProjectStatus[] = [
 ];
 
 function Diretoria() {
+  // Mostra só o que a empresa contratou: ITSM, Projetos ou os dois.
+  const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
+  const modulos = sessao.data?.plano?.modulos ?? [];
+  const temItsm = modulos.length === 0 || modulos.includes("itsm");
+  const temProjetos = modulos.length === 0 || modulos.includes("projetos");
   const [periodo, setPeriodo] = useState<DateRange | undefined>(undefined);
   const [filtroGerente, setFiltroGerente] = useState(TODOS);
   const [filtroStatus, setFiltroStatus] = useState(TODOS);
@@ -263,7 +269,7 @@ function Diretoria() {
   return (
     <AppShell
       title="Visão diretoria"
-      subtitle="Panorama executivo do portfólio de projetos e da operação de atendimento"
+      subtitle="ITSM e projetos consolidados: a operação de TI e o portfólio numa tela só"
     >
       <div className="space-y-4">
         <div className="panel flex flex-wrap items-center gap-3 p-4">
@@ -292,12 +298,107 @@ function Diretoria() {
           /* Projetos primeiro: é a pauta da diretoria. Chamados são a
              operação do dia, importante mas não o que se leva para uma
              reunião de conselho. */
-          <Tabs defaultValue="projetos">
+          <Tabs defaultValue="resumo">
             <TabsList>
-              <TabsTrigger value="projetos">Projetos</TabsTrigger>
-              <TabsTrigger value="portfolio">Portfólio</TabsTrigger>
-              <TabsTrigger value="chamados">Chamados</TabsTrigger>
+              <TabsTrigger value="resumo">Resumo</TabsTrigger>
+              {temItsm ? <TabsTrigger value="chamados">Atendimento</TabsTrigger> : null}
+              {temProjetos ? <TabsTrigger value="projetos">Projetos</TabsTrigger> : null}
+              {temProjetos ? <TabsTrigger value="portfolio">Portfólio</TabsTrigger> : null}
             </TabsList>
+
+            {/* ----------------------------------------------------- resumo */}
+            <TabsContent value="resumo" className="mt-4 space-y-4">
+              {temItsm ? (
+                <Panel
+                  title="Atendimento e ITIL"
+                  description={
+                    filtro.de
+                      ? "Chamados abertos no período selecionado. Problemas e mudanças: situação de hoje."
+                      : "Todo o histórico de chamados. Problemas e mudanças: situação de hoje."
+                  }
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <Kpi
+                      label="Chamados criados"
+                      value={d.chamados.criados}
+                      hint={`${d.chamados.atendidos} atendidos`}
+                    />
+                    <Kpi
+                      label="Backlog em aberto"
+                      value={d.chamados.backlog}
+                      hint={`${d.chamados.vencidos} fora do prazo`}
+                      tone={d.chamados.vencidos > 0 ? "text-warning" : undefined}
+                    />
+                    <Kpi
+                      label="Aderência ao SLA"
+                      value={`${d.chamados.aderencia}%`}
+                      hint="dos atendidos fecharam no prazo"
+                      tone={d.chamados.aderencia >= 90 ? "text-success" : "text-warning"}
+                    />
+                    <Kpi
+                      label="Tempo médio de solução"
+                      value={`${d.chamados.tempoMedioSolucaoH}h`}
+                      hint="da abertura ao fechamento"
+                    />
+                    <Kpi
+                      label="Problemas abertos"
+                      value={d.itil.problemasAbertos}
+                      hint="causas raiz em investigação"
+                    />
+                    <Kpi
+                      label="Mudanças em aprovação"
+                      value={d.itil.mudancasEmAprovacao}
+                      tone={d.itil.mudancasEmAprovacao > 0 ? "text-warning" : undefined}
+                    />
+                    <Kpi
+                      label="Mudanças nos próximos 7 dias"
+                      value={d.itil.mudancasProximos7Dias}
+                      hint="aprovadas, com janela marcada"
+                      tone="text-info"
+                    />
+                    <Kpi
+                      label="Mudanças com falha"
+                      value={d.itil.mudancasFalharam30Dias}
+                      hint={`${d.itil.mudancasConcluidas30Dias} concluídas nos últimos 30 dias`}
+                      tone={d.itil.mudancasFalharam30Dias > 0 ? "text-destructive" : undefined}
+                    />
+                  </div>
+                </Panel>
+              ) : null}
+              {temProjetos ? (
+                <Panel
+                  title="Projetos"
+                  description="Foto do portfólio hoje (não depende do período)."
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    <Kpi
+                      label="Em andamento"
+                      value={d.projetos.total}
+                      hint="planejamento e execução"
+                    />
+                    <Kpi
+                      label="Em execução"
+                      value={d.projetos.emExecucao}
+                      hint={`${d.projetos.planejamento} em planejamento`}
+                      tone="text-info"
+                    />
+                    <Kpi
+                      label="Atrasados"
+                      value={d.projetos.atrasados}
+                      hint="término vencido, sem encerrar"
+                      tone={d.projetos.atrasados > 0 ? "text-destructive" : undefined}
+                    />
+                    <Kpi label="Entregues" value={d.projetos.concluidos} tone="text-success" />
+                    <Kpi
+                      label="Aguardando decisão"
+                      value={d.projetos.backlog}
+                      hint="no backlog"
+                      tone={d.projetos.backlog > 0 ? "text-warning" : undefined}
+                    />
+                  </div>
+                </Panel>
+              ) : null}
+            </TabsContent>
 
             {/* --------------------------------------------------- projetos */}
             <TabsContent value="projetos" className="mt-4 space-y-4">
