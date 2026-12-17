@@ -16,6 +16,7 @@ import {
   usuariosEmpresaFn,
 } from "@/services/empresas.functions";
 import type { UsuarioEmpresa } from "@/repositories/empresas.repo";
+import { PAPEIS, papelDe as papelDoModelo, type Papel } from "@/models/papeis";
 
 export const Route = createFileRoute("/plataforma/empresa/$id")({
   head: () => ({
@@ -26,26 +27,9 @@ export const Route = createFileRoute("/plataforma/empresa/$id")({
 
 const POR_PAGINA = 10;
 
-/** Papel exibido: vem do cargo do perfil; sem cargo, o nome do perfil. */
-type Papel = "admin_ti" | "gp" | "analista_ti" | "analista" | "diretoria" | "usuario" | "sem";
-
 function papelDe(u: UsuarioEmpresa): Papel {
-  if (u.cargo === "administrador") return "admin_ti";
-  if (u.cargo === "gerente_projetos") return "gp";
-  if (u.cargo === "diretoria") return "diretoria";
-  if (u.cargo === "analista") return u.area === "ti" ? "analista_ti" : "analista";
-  return u.perfil ? "usuario" : "sem";
+  return papelDoModelo({ cargo: u.cargo, area: u.area, perfil: u.perfil });
 }
-
-const PAPEIS: Record<Papel, { label: string; classe: string }> = {
-  admin_ti: { label: "Administrador de TI", classe: "border-primary/40 text-primary" },
-  gp: { label: "Gerente de projetos", classe: "border-violet-500/40 text-violet-600" },
-  analista_ti: { label: "Analista de TI", classe: "border-sky-500/40 text-sky-600" },
-  analista: { label: "Analista", classe: "border-sky-500/40 text-sky-600" },
-  diretoria: { label: "Diretoria", classe: "border-amber-500/40 text-amber-600" },
-  usuario: { label: "Usuário final", classe: "text-muted-foreground" },
-  sem: { label: "Sem perfil", classe: "border-warning/40 text-warning" },
-};
 
 type Filtro =
   "todos" | "admins" | "gp" | "analistas" | "diretoria" | "usuarios" | "pendentes" | "inativos";

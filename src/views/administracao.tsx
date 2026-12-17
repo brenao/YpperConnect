@@ -57,6 +57,14 @@ import type { Usuario } from "@/repositories/usuarios.repo";
 import { Paginacao, usePaginacao } from "@/views/paginacao";
 import { listarRecursosFn } from "@/services/recursos.functions";
 import { cn } from "@/lib/utils";
+import {
+  FILTROS_PAPEL,
+  PAPEIS,
+  papelDe,
+  rotuloPapel,
+  type DadosPapel,
+  type FiltroPapel,
+} from "@/models/papeis";
 import { SECOES_ADMINISTRACAO, type SecaoAdministracao } from "@/models/administracao-secoes";
 import { ConfirmarExclusao } from "@/views/confirmar-exclusao";
 import { DialogLink } from "@/views/dialog-link";
@@ -813,6 +821,7 @@ function TabelaUsuarios({
   isAdmin,
   alternando,
   nomeDoPerfil,
+  papelDoPerfil,
   onEditar,
   onAlternar,
   onGerarLink,
@@ -826,6 +835,7 @@ function TabelaUsuarios({
   isAdmin: boolean;
   alternando: boolean;
   nomeDoPerfil: (id: string | null) => string;
+  papelDoPerfil: (id: string | null) => DadosPapel;
   onEditar: (u: Usuario) => void;
   onAlternar: (id: string, ativo: boolean) => void;
   onGerarLink: (id: string) => void;
@@ -845,7 +855,7 @@ function TabelaUsuarios({
             <th className="px-4 py-2 font-medium">Usuário</th>
             <th className="px-4 py-2 font-medium">Departamento</th>
             <th className="px-4 py-2 font-medium">Equipe</th>
-            <th className="px-4 py-2 font-medium">Perfil de acesso</th>
+            <th className="px-4 py-2 font-medium">Papel</th>
             <th className="px-4 py-2 font-medium">Origem</th>
             <th className="px-4 py-2 font-medium">Situação</th>
             <th className="px-4 py-2 font-medium">Último acesso</th>
@@ -883,13 +893,13 @@ function TabelaUsuarios({
               <td className="px-4 py-2 text-muted-foreground">{u.departamento ?? "—"}</td>
               <td className="px-4 py-2 text-muted-foreground">{u.equipeNome ?? "—"}</td>
               <td className="px-4 py-2">
-                {u.perfilId ? (
-                  <Badge variant="outline" className="text-[10px]">
-                    {nomeDoPerfil(u.perfilId)}
-                  </Badge>
-                ) : (
-                  <span className="text-xs text-warning">Sem perfil</span>
-                )}
+                <Badge
+                  variant="outline"
+                  className={cn("text-[10px]", PAPEIS[papelDe(papelDoPerfil(u.perfilId))].classe)}
+                  title={u.perfilId ? `Perfil de acesso: ${nomeDoPerfil(u.perfilId)}` : undefined}
+                >
+                  {rotuloPapel(papelDoPerfil(u.perfilId))}
+                </Badge>
               </td>
               <td className="px-4 py-2">
                 <Badge variant="outline" className="text-[10px] uppercase">
@@ -1038,6 +1048,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
   const qc = useQueryClient();
   const [busca, setBusca] = useState("");
   const [mostrarInativos, setMostrarInativos] = useState(false);
+  const [filtroPapel, setFiltroPapel] = useState<FiltroPapel>("todos");
   const [filtroCartao, setFiltroCartao] = useState<FiltroCartao>("todos");
   const aba = secao;
   // Um diálogo só para a lista inteira, aberto pela linha clicada.
@@ -1099,6 +1110,16 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
   const nomeDoPerfil = useMemo(() => {
     const mapa = new Map((perfisQuery.data ?? []).map((p) => [p.id, p.nome]));
     return (id: string | null) => (id ? (mapa.get(id) ?? "Perfil removido") : "Sem perfil");
+  }, [perfisQuery.data]);
+
+  /** Cargo, área e nome do perfil: decidem o papel exibido na lista. */
+  const papelDoPerfil = useMemo(() => {
+    const mapa = new Map((perfisQuery.data ?? []).map((p) => [p.id, p]));
+    return (id: string | null): DadosPapel => {
+      const p = id ? mapa.get(id) : undefined;
+      if (!p) return { cargo: null, area: null, perfil: null };
+      return { cargo: p.cargo, area: p.area, perfil: p.nome, perfilDoSistema: p.sistema };
+    };
   }, [perfisQuery.data]);
 
   /** Ids de usuário que têm recurso ativo — são os que recebem tarefa. */
@@ -1217,6 +1238,11 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
         if (filtroCartao === "pendentes") return u.ativo && convitePendente(u.id);
         return true;
       })
+      .filter((u) =>
+        FILTROS_PAPEL.find((f) => f.valor === filtroPapel)!.aceita(
+          papelDe(papelDoPerfil(u.perfilId)),
+        ),
+      )
       .filter(
         (u) =>
           !q ||
@@ -1225,7 +1251,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
           texto(u.departamento).toLowerCase().includes(q),
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usuarios, busca, mostrarInativos, filtroCartao, acessos.data]);
+  }, [usuarios, busca, mostrarInativos, filtroCartao, filtroPapel, papelDoPerfil, acessos.data]);
 
   /**
    * Dois blocos: quem já recebe tarefa e quem ainda não.
@@ -1245,7 +1271,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
     [usuariosFiltrados, usuariosComRecurso],
   );
 
-  const chave = `${busca}|${mostrarInativos}|${filtroCartao}`;
+  const chave = `${busca}|${mostrarInativos}|${filtroCartao}|${filtroPapel}`;
   const paginaComRecurso = usePaginacao(comRecurso, `rec|${chave}`);
   const paginaSemRecurso = usePaginacao(semRecurso, `sem|${chave}`);
 
@@ -1261,6 +1287,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
     isAdmin,
     alternando: alternarUsuario.isPending,
     nomeDoPerfil,
+    papelDoPerfil,
     onEditar: abrirEdicao,
     onAlternar: (id: string, ativo: boolean) => alternarUsuario.mutate({ id, ativo }),
     onGerarLink: (id: string) => gerarLink.mutate(id),
@@ -1392,6 +1419,32 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
                   }
                 />
               ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por papel">
+              {FILTROS_PAPEL.map((f) => {
+                const n = usuarios.filter(
+                  (u) =>
+                    (mostrarInativos || u.ativo) && f.aceita(papelDe(papelDoPerfil(u.perfilId))),
+                ).length;
+                if (f.valor !== "todos" && n === 0) return null;
+                return (
+                  <button
+                    key={f.valor}
+                    type="button"
+                    aria-pressed={filtroPapel === f.valor}
+                    onClick={() => setFiltroPapel(f.valor)}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs transition-colors",
+                      filtroPapel === f.valor
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border text-muted-foreground hover:bg-secondary/60",
+                    )}
+                  >
+                    {f.label} · {n}
+                  </button>
+                );
+              })}
             </div>
 
             {isAdmin ? (
