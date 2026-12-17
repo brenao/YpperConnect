@@ -327,6 +327,23 @@ export const gerarLinkAcessoFn = createServerFn({ method: "POST" })
     return { link: await gerarLinkDeAcesso(await ctx(), data.id) };
   });
 
+/** Reenvia o convite a quem ainda não confirmou (nunca entrou nem criou senha). */
+export const reenviarConviteFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const { buscarUsuario } = await import("@/repositories/usuarios.repo");
+    const { ErroDominio } = await import("@/repositories/tipos");
+    const c = await ctx();
+    if (!c.admin) throw new ErroDominio("Somente administradores podem reenviar convites");
+    const u = await buscarUsuario(data.id);
+    if (!u) throw new ErroDominio("Esta pessoa não é usuária desta empresa.");
+    if (!u.ativo) throw new ErroDominio("Reative o usuário antes de reenviar o convite.");
+    if (!u.email) throw new ErroDominio("Este usuário não tem e-mail.");
+    const { enviarConvite } = await import("@/services/convite.server");
+    await enviarConvite(c, { id: u.id, nome: u.nome, email: u.email, link: null, reenvio: true });
+    return { email: u.email };
+  });
+
 // ------------------------------------------------------------------- perfis
 
 const PermissoesSchema = z.object({

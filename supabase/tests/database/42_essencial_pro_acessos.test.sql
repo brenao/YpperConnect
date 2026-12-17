@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(8);
+select plan(9);
 
 insert into auth.users (id, email, last_sign_in_at) values
   ('00000000-0000-0000-0000-0000000042aa', 'ana@pro42.com', now() - interval '2 hours'),
@@ -44,6 +44,8 @@ select is((select count(*)::int from public.acessos_usuarios((select pro from t)
 select is((select count(*)::int from public.acessos_usuarios((select pro from t))
             where usuario_id = '00000000-0000-0000-0000-0000000042aa' and ultimo_acesso is not null), 1,
           'Ultimo acesso do administrador');
+select is((select count(*)::int from public.acessos_usuarios((select pro from t)) where convite_pendente), 1,
+          'Quem nunca entrou nem criou senha aparece com convite pendente');
 
 -- 8: membro comum nao ve
 select pg_temp.como('00000000-0000-0000-0000-0000000042cc');

@@ -48,7 +48,10 @@ export const definirExigir2faFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Último acesso de cada membro da empresa (Administração › Usuários). Só administrador. */
+/**
+ * Último acesso de cada membro da empresa (Administração › Usuários) e quem
+ * ainda está com o convite pendente (nunca entrou nem criou senha). Só administrador.
+ */
 export const acessosUsuariosFn = createServerFn({ method: "GET" }).handler(async () => {
   const { getUsuarioAtual } = await import("@/services/current-user.server");
   const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
@@ -58,8 +61,14 @@ export const acessosUsuariosFn = createServerFn({ method: "GET" }).handler(async
   });
   if (error) throw new Error(error.code === "42501" ? "Só administradores." : error.message);
   const acessos: Record<string, string | null> = {};
-  for (const r of (data ?? []) as { usuario_id: string; ultimo_acesso: string | null }[]) {
+  const pendentes: string[] = [];
+  for (const r of (data ?? []) as {
+    usuario_id: string;
+    ultimo_acesso: string | null;
+    convite_pendente: boolean | null;
+  }[]) {
     acessos[r.usuario_id] = r.ultimo_acesso;
+    if (r.convite_pendente) pendentes.push(r.usuario_id);
   }
-  return acessos;
+  return { acessos, pendentes };
 });

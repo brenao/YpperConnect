@@ -80,6 +80,7 @@ import {
   processarFilaEmailFn,
   testarSmtpFn,
   gerarLinkAcessoFn,
+  reenviarConviteFn,
   excluirSistemaFn,
   vinculosSistemaFn,
   type UsuarioInput,
@@ -758,7 +759,7 @@ function SystemDialog({ system, trigger }: { system?: Sistema; trigger: ReactNod
 // ---------------------------------------------------------------------- tela
 
 /** Recortes que os cartões aplicam sobre a lista de usuários. */
-type FiltroCartao = "todos" | "admins" | "atendentes" | "nunca";
+type FiltroCartao = "todos" | "admins" | "atendentes" | "nunca" | "pendentes";
 
 /**
  * Cartão de indicador que também filtra.
@@ -817,6 +818,9 @@ function TabelaUsuarios({
   onGerarLink,
   gerandoLink,
   acessoDe,
+  onReenviarConvite,
+  reenviando,
+  convitePendente,
 }: {
   usuarios: Usuario[];
   isAdmin: boolean;
@@ -826,6 +830,10 @@ function TabelaUsuarios({
   onAlternar: (id: string, ativo: boolean) => void;
   onGerarLink: (id: string) => void;
   gerandoLink: boolean;
+  onReenviarConvite: (id: string) => void;
+  reenviando: boolean;
+  /** Convite enviado e ainda não confirmado (nunca entrou nem criou senha). */
+  convitePendente: (id: string) => boolean;
   /** Último acesso: data, null (nunca acessou) ou undefined (não sabemos). */
   acessoDe: (id: string) => string | null | undefined;
 }) {
@@ -889,7 +897,14 @@ function TabelaUsuarios({
                 </Badge>
               </td>
               <td className="px-4 py-2">
-                {u.ativo ? (
+                {u.ativo && convitePendente(u.id) ? (
+                  <span
+                    className="text-warning"
+                    title="Convite enviado. A pessoa ainda não confirmou o e-mail nem criou a senha."
+                  >
+                    Convite pendente
+                  </span>
+                ) : u.ativo ? (
                   <span className="text-success">Ativo</span>
                 ) : (
                   <span className="text-muted-foreground">Inativo</span>
@@ -901,6 +916,21 @@ function TabelaUsuarios({
               <td className="px-4 py-2">
                 {isAdmin ? (
                   <span className="flex justify-end gap-1">
+                    {u.ativo && convitePendente(u.id) ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        title="Reenviar convite por e-mail"
+                        disabled={reenviando}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onReenviarConvite(u.id);
+                        }}
+                      >
+                        <Mail className="size-3.5 text-warning" />
+                      </Button>
+                    ) : null}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -1040,7 +1070,17 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
     enabled: isAdmin && secao === "usuarios",
   });
   const acessoDe = (id: string): string | null | undefined =>
-    acessos.data && id in acessos.data ? acessos.data[id] : undefined;
+    acessos.data && id in acessos.data.acessos ? acessos.data.acessos[id] : undefined;
+  const pendentes = useMemo(() => new Set(acessos.data?.pendentes ?? []), [acessos.data]);
+  const convitePendente = (id: string) => pendentes.has(id);
+  const reenviarConvite = useMutation({
+    mutationFn: (id: string) => reenviarConviteFn({ data: { id } }),
+    onSuccess: (r) =>
+      toast.success(`Convite reenviado para ${r.email}.`, {
+        description: "Peça para a pessoa conferir também o lixo eletrônico.",
+      }),
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   /**
    * Edita feriados e localidades.
@@ -1174,6 +1214,7 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
         if (filtroCartao === "admins") return u.admin;
         if (filtroCartao === "atendentes") return u.equipeId !== null;
         if (filtroCartao === "nunca") return acessoDe(u.id) === null;
+        if (filtroCartao === "pendentes") return u.ativo && convitePendente(u.id);
         return true;
       })
       .filter(
@@ -1225,6 +1266,9 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
     onGerarLink: (id: string) => gerarLink.mutate(id),
     gerandoLink: gerarLink.isPending,
     acessoDe,
+    onReenviarConvite: (id: string) => reenviarConvite.mutate(id),
+    reenviando: reenviarConvite.isPending,
+    convitePendente,
   };
 
   function abrirEdicao(u: Usuario) {
@@ -1264,7 +1308,12 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
 
       {/* Os cartões filtram a lista de usuários: só fazem sentido aqui. */}
       {secao === "usuarios" ? (
-        <div className={cn("mb-4 grid gap-3", isAdmin ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+        <div
+          className={cn(
+            "mb-4 grid gap-3",
+            isAdmin ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-3",
+          )}
+        >
           <CartaoFiltro
             label="Usuários"
             value={String(usuarios.filter((u) => u.ativo).length)}
@@ -1297,6 +1346,19 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
               hint="ainda não entraram no sistema"
               ativo={filtroCartao === "nunca"}
               onClick={() => alternarCartao("nunca")}
+            />
+          ) : null}
+          {isAdmin ? (
+            <CartaoFiltro
+              label="Convite pendente"
+              value={
+                acessos.data
+                  ? String(usuarios.filter((u) => u.ativo && convitePendente(u.id)).length)
+                  : "—"
+              }
+              hint="não confirmaram o e-mail"
+              ativo={filtroCartao === "pendentes"}
+              onClick={() => alternarCartao("pendentes")}
             />
           ) : null}
         </div>
@@ -1345,7 +1407,9 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
                   ? "administradores"
                   : filtroCartao === "nunca"
                     ? "quem nunca acessou (use a chave para gerar um link de acesso)"
-                    : "atendentes"}
+                    : filtroCartao === "pendentes"
+                      ? "convites pendentes (use o envelope para reenviar o convite)"
+                      : "atendentes"}
                 .
                 <button
                   type="button"
