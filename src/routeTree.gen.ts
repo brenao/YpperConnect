@@ -61,6 +61,7 @@ import { Route as PlataformaSolicitacoesRouteImport } from './routes/plataforma.
 import { Route as ProjetosProjectIdRouteImport } from './routes/projetos_.$projectId'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiWebhooksAsaasRouteImport } from './routes/api/webhooks/asaas'
+import { Route as PlataformaEmpresaIdRouteImport } from './routes/plataforma.empresa.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -327,6 +328,11 @@ const ApiWebhooksAsaasRoute = ApiWebhooksAsaasRouteImport.update({
   path: '/api/webhooks/asaas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaEmpresaIdRoute = PlataformaEmpresaIdRouteImport.update({
+  id: '/plataforma/empresa/$id',
+  path: '/plataforma/empresa/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -381,6 +387,7 @@ export interface FileRoutesByFullPath {
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/webhooks/asaas': typeof ApiWebhooksAsaasRoute
+  '/plataforma/empresa/$id': typeof PlataformaEmpresaIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/administracao': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/webhooks/asaas': typeof ApiWebhooksAsaasRoute
+  '/plataforma/empresa/$id': typeof PlataformaEmpresaIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -490,6 +498,7 @@ export interface FileRoutesById {
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/webhooks/asaas': typeof ApiWebhooksAsaasRoute
+  '/plataforma/empresa/$id': typeof PlataformaEmpresaIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -546,6 +555,7 @@ export interface FileRouteTypes {
     | '/administracao/'
     | '/api/v1/$'
     | '/api/webhooks/asaas'
+    | '/plataforma/empresa/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -600,6 +610,7 @@ export interface FileRouteTypes {
     | '/administracao'
     | '/api/v1/$'
     | '/api/webhooks/asaas'
+    | '/plataforma/empresa/$id'
   id:
     | '__root__'
     | '/'
@@ -654,6 +665,7 @@ export interface FileRouteTypes {
     | '/administracao/'
     | '/api/v1/$'
     | '/api/webhooks/asaas'
+    | '/plataforma/empresa/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -709,6 +721,7 @@ export interface RootRouteChildren {
   AdministracaoIndexRoute: typeof AdministracaoIndexRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiWebhooksAsaasRoute: typeof ApiWebhooksAsaasRoute
+  PlataformaEmpresaIdRoute: typeof PlataformaEmpresaIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1077,6 +1090,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksAsaasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/empresa/$id': {
+      id: '/plataforma/empresa/$id'
+      path: '/plataforma/empresa/$id'
+      fullPath: '/plataforma/empresa/$id'
+      preLoaderRoute: typeof PlataformaEmpresaIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1133,6 +1153,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministracaoIndexRoute: AdministracaoIndexRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiWebhooksAsaasRoute: ApiWebhooksAsaasRoute,
+  PlataformaEmpresaIdRoute: PlataformaEmpresaIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

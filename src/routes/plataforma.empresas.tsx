@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Trash2,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
@@ -33,7 +34,6 @@ import {
   criarEmpresaFn,
   atualizarEmpresaFn,
   usuariosEmpresaFn,
-  reenviarConviteUsuarioFn,
   reenviarAcessoEmpresaFn,
   excluirEmpresaFn,
   listarEmpresasFn,
@@ -254,16 +254,9 @@ function DialogEditarEmpresa({
     queryFn: () => usuariosEmpresaFn({ data: { id: empresa!.id } }),
     enabled: empresa !== null,
   });
-  const pendentes = (usuarios.data ?? []).filter((u) => u.ativo && u.convitePendente).length;
-  const reenviarConvite = useMutation({
-    mutationFn: (usuarioId: string) =>
-      reenviarConviteUsuarioFn({ data: { tenantId: empresa!.id, usuarioId } }),
-    onSuccess: (r) =>
-      toast.success(`Convite reenviado para ${r.email}`, {
-        description: "Peça para a pessoa conferir também o lixo eletrônico.",
-      }),
-    onError: erro,
-  });
+  const lista = usuarios.data ?? [];
+  const pendentes = lista.filter((u) => u.ativo && u.convitePendente).length;
+  const admins = lista.filter((u) => u.ativo && u.admin);
 
   const salvar = useMutation({
     mutationFn: () => atualizarEmpresaFn({ data: { id: empresa!.id, nome, cnpj } }),
@@ -376,72 +369,27 @@ function DialogEditarEmpresa({
               </p>
             ) : usuarios.isError ? (
               <p className="text-xs text-destructive">{usuarios.error.message}</p>
-            ) : (usuarios.data ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">Nenhum usuário.</p>
             ) : (
-              <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
-                {(usuarios.data ?? []).map((u) => (
-                  <li
-                    key={u.id}
-                    className={cn(
-                      "flex items-center justify-between gap-2 px-3 py-2",
-                      u.ativo ? "" : "opacity-60",
-                    )}
+              <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
+                <span className="min-w-0 text-xs text-muted-foreground">
+                  {lista.length} {lista.length === 1 ? "usuário" : "usuários"}
+                  {admins.length
+                    ? ` · admin: ${admins.map((a) => a.nome || a.email).join(", ")}`
+                    : " · nenhum administrador ativo"}
+                </span>
+                {empresa ? (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 gap-1.5 text-xs"
                   >
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1.5 truncate">
-                        {u.nome || "—"}
-                        {u.admin ? (
-                          <span className="rounded border border-border px-1 text-[10px] text-muted-foreground">
-                            admin
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {u.email ?? "—"}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 text-[11px]">
-                      {!u.ativo ? (
-                        <span className="text-muted-foreground">Inativo</span>
-                      ) : u.convitePendente ? (
-                        <>
-                          <span
-                            className="text-warning"
-                            title="Ainda não confirmou o e-mail nem criou a senha"
-                          >
-                            Convite pendente
-                          </span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-7"
-                            title="Reenviar convite por e-mail"
-                            disabled={reenviarConvite.isPending}
-                            onClick={() => reenviarConvite.mutate(u.id)}
-                          >
-                            {reenviarConvite.isPending && reenviarConvite.variables === u.id ? (
-                              <Loader2 className="size-3.5 animate-spin" />
-                            ) : (
-                              <Mail className="size-3.5 text-warning" />
-                            )}
-                          </Button>
-                        </>
-                      ) : u.ultimoAcesso ? (
-                        <span
-                          className="text-muted-foreground"
-                          title={new Date(u.ultimoAcesso).toLocaleString("pt-BR")}
-                        >
-                          entrou em {new Date(u.ultimoAcesso).toLocaleDateString("pt-BR")}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">ainda não entrou</span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    <Link to="/plataforma/empresa/$id" params={{ id: empresa.id }}>
+                      <Users className="size-3.5" /> Ver usuários
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             )}
           </div>
 
@@ -668,6 +616,17 @@ function Empresas() {
                           onClick={(ev) => ev.stopPropagation()}
                           onKeyDown={(ev) => ev.stopPropagation()}
                         >
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground"
+                            title="Usuários da empresa"
+                          >
+                            <Link to="/plataforma/empresa/$id" params={{ id: e.id }}>
+                              <Users className="size-3.5" />
+                            </Link>
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"

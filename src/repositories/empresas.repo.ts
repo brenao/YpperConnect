@@ -198,6 +198,14 @@ export interface UsuarioEmpresa {
   ultimoAcesso: string | null;
   /** Convite enviado e ainda não confirmado (nunca entrou nem criou senha). */
   convitePendente: boolean;
+  perfil: string | null;
+  /** Cargo do perfil: administrador, analista, gerente_projetos, diretoria (ou null). */
+  cargo: string | null;
+  /** Área do perfil: ti ou negocio (ou null). */
+  area: string | null;
+  departamento: string | null;
+  equipe: string | null;
+  cadastradoEm: string;
 }
 
 /** Usuários da empresa, para a tela de edição da plataforma. */
@@ -219,6 +227,12 @@ export async function usuariosEmpresa(
       ativo: boolean;
       ultimo_acesso: string | null;
       convite_pendente: boolean;
+      perfil: string | null;
+      cargo: string | null;
+      area: string | null;
+      departamento: string | null;
+      equipe: string | null;
+      cadastrado_em: string;
     }[]
   ).map((r) => ({
     id: r.usuario_id,
@@ -228,6 +242,12 @@ export async function usuariosEmpresa(
     ativo: Boolean(r.ativo),
     ultimoAcesso: r.ultimo_acesso ?? null,
     convitePendente: Boolean(r.convite_pendente),
+    perfil: r.perfil ?? null,
+    cargo: r.cargo ?? null,
+    area: r.area ?? null,
+    departamento: r.departamento ?? null,
+    equipe: r.equipe ?? null,
+    cadastradoEm: r.cadastrado_em,
   }));
 }
 
