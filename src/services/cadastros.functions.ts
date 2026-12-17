@@ -339,8 +339,14 @@ export const reenviarConviteFn = createServerFn({ method: "POST" })
     if (!u) throw new ErroDominio("Esta pessoa não é usuária desta empresa.");
     if (!u.ativo) throw new ErroDominio("Reative o usuário antes de reenviar o convite.");
     if (!u.email) throw new ErroDominio("Este usuário não tem e-mail.");
-    const { enviarConvite } = await import("@/services/convite.server");
-    await enviarConvite(c, { id: u.id, nome: u.nome, email: u.email, link: null, reenvio: true });
+    const { enviarLembreteConvite } = await import("@/services/convite.server");
+    await enviarLembreteConvite({
+      tenantId: c.tenantId,
+      empresa: c.tenantNome,
+      usuarioId: u.id,
+      nome: u.nome,
+      email: u.email,
+    });
     return { email: u.email };
   });
 

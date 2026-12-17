@@ -189,41 +189,76 @@ export async function resumoEmpresa(ctx: ContextoUsuario, id: string): Promise<R
   };
 }
 
-export interface AdministradorEmpresa {
+export interface UsuarioEmpresa {
+  id: string;
   nome: string;
   email: string | null;
-  jaEntrou: boolean;
+  admin: boolean;
+  ativo: boolean;
+  ultimoAcesso: string | null;
+  /** Convite enviado e ainda não confirmado (nunca entrou nem criou senha). */
+  convitePendente: boolean;
 }
 
-/** Administradores ativos da empresa, para a tela de edição. */
-export async function administradoresEmpresa(
+/** Usuários da empresa, para a tela de edição da plataforma. */
+export async function usuariosEmpresa(
   ctx: ContextoUsuario,
   tenantId: string,
-): Promise<AdministradorEmpresa[]> {
+): Promise<UsuarioEmpresa[]> {
   exigirOperador(ctx);
+  const { data, error } = await getSupabaseServerClient().rpc("usuarios_empresa_plataforma", {
+    p_tenant: tenantId,
+  });
+  if (error) falha(error);
+  return (
+    (data ?? []) as {
+      usuario_id: string;
+      nome: string | null;
+      email: string | null;
+      admin: boolean;
+      ativo: boolean;
+      ultimo_acesso: string | null;
+      convite_pendente: boolean;
+    }[]
+  ).map((r) => ({
+    id: r.usuario_id,
+    nome: r.nome ?? "",
+    email: r.email ?? null,
+    admin: Boolean(r.admin),
+    ativo: Boolean(r.ativo),
+    ultimoAcesso: r.ultimo_acesso ?? null,
+    convitePendente: Boolean(r.convite_pendente),
+  }));
+}
+
+/** Reenvia o convite (Primeiro acesso) a um usuário que ainda não criou a senha. */
+export async function reenviarConviteUsuario(
+  ctx: ContextoUsuario,
+  tenantId: string,
+  usuarioId: string,
+): Promise<string> {
+  exigirOperador(ctx);
+  const u = (await usuariosEmpresa(ctx, tenantId)).find((x) => x.id === usuarioId);
+  if (!u) throw new ErroDominio("Esta pessoa não é usuária desta empresa.");
+  if (!u.ativo) throw new ErroDominio("O usuário está inativo na empresa.");
+  if (!u.email) throw new ErroDominio("Este usuário não tem e-mail.");
   const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
-  const sb = getSupabaseAdmin();
-  const m = await sb
-    .from("tenant_membros")
-    .select("usuario_id")
-    .eq("tenant_id", tenantId)
-    .eq("admin", true)
-    .eq("ativo", true);
-  if (m.error) throw new Error(m.error.message);
-  const ids = (m.data ?? []).map((x) => x.usuario_id as string);
-  if (ids.length === 0) return [];
-  const u = await sb.from("usuarios").select("id, nome, email").in("id", ids);
-  if (u.error) throw new Error(u.error.message);
-  const lista: AdministradorEmpresa[] = [];
-  for (const p of u.data ?? []) {
-    const conta = await sb.auth.admin.getUserById(p.id as string);
-    lista.push({
-      nome: p.nome as string,
-      email: (p.email as string | null) ?? null,
-      jaEntrou: Boolean(conta.data.user?.last_sign_in_at),
-    });
-  }
-  return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const t = await getSupabaseAdmin()
+    .from("tenants")
+    .select("nome")
+    .eq("id", tenantId)
+    .maybeSingle();
+  if (t.error) throw new Error(t.error.message);
+  if (!t.data) throw new ErroDominio("Empresa não encontrada.");
+  const { enviarLembreteConvite } = await import("@/services/convite.server");
+  await enviarLembreteConvite({
+    tenantId,
+    empresa: t.data.nome as string,
+    usuarioId: u.id,
+    nome: u.nome,
+    email: u.email,
+  });
+  return u.email;
 }
 
 /** Nome e CNPJ. O identificador não muda (é a chave da empresa na sessão). */

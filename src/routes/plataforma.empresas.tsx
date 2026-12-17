@@ -32,7 +32,8 @@ import { cn } from "@/lib/utils";
 import {
   criarEmpresaFn,
   atualizarEmpresaFn,
-  administradoresEmpresaFn,
+  usuariosEmpresaFn,
+  reenviarConviteUsuarioFn,
   reenviarAcessoEmpresaFn,
   excluirEmpresaFn,
   listarEmpresasFn,
@@ -248,10 +249,20 @@ function DialogEditarEmpresa({
     setCnpj(empresa.cnpj ? formatarCnpj(empresa.cnpj) : "");
   }, [empresa]);
 
-  const admins = useQuery({
-    queryKey: ["admins-empresa", empresa?.id],
-    queryFn: () => administradoresEmpresaFn({ data: { id: empresa!.id } }),
+  const usuarios = useQuery({
+    queryKey: ["usuarios-empresa", empresa?.id],
+    queryFn: () => usuariosEmpresaFn({ data: { id: empresa!.id } }),
     enabled: empresa !== null,
+  });
+  const pendentes = (usuarios.data ?? []).filter((u) => u.ativo && u.convitePendente).length;
+  const reenviarConvite = useMutation({
+    mutationFn: (usuarioId: string) =>
+      reenviarConviteUsuarioFn({ data: { tenantId: empresa!.id, usuarioId } }),
+    onSuccess: (r) =>
+      toast.success(`Convite reenviado para ${r.email}`, {
+        description: "Peça para a pessoa conferir também o lixo eletrônico.",
+      }),
+    onError: erro,
   });
 
   const salvar = useMutation({
@@ -333,13 +344,21 @@ function DialogEditarEmpresa({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>Administradores</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label>
+                Usuários
+                {pendentes > 0 ? (
+                  <span className="ml-2 text-xs font-normal text-warning">
+                    {pendentes} {pendentes === 1 ? "convite pendente" : "convites pendentes"}
+                  </span>
+                ) : null}
+              </Label>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="h-7 gap-1.5 text-xs"
+                title="Reenvia o acesso aos administradores da empresa"
                 disabled={!empresa || reenviando}
                 onClick={() => empresa && onReenviar(empresa.id)}
               >
@@ -348,30 +367,77 @@ function DialogEditarEmpresa({
                 ) : (
                   <Mail className="size-3.5" />
                 )}
-                Reenviar acesso
+                Reenviar aos administradores
               </Button>
             </div>
-            {admins.isPending ? (
+            {usuarios.isPending ? (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" /> Carregando...
               </p>
-            ) : (admins.data ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">Nenhum administrador ativo.</p>
+            ) : usuarios.isError ? (
+              <p className="text-xs text-destructive">{usuarios.error.message}</p>
+            ) : (usuarios.data ?? []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">Nenhum usuário.</p>
             ) : (
-              <ul className="divide-y divide-border rounded-md border border-border text-sm">
-                {(admins.data ?? []).map((a) => (
+              <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border text-sm">
+                {(usuarios.data ?? []).map((u) => (
                   <li
-                    key={a.email ?? a.nome}
-                    className="flex items-center justify-between gap-2 px-3 py-2"
+                    key={u.id}
+                    className={cn(
+                      "flex items-center justify-between gap-2 px-3 py-2",
+                      u.ativo ? "" : "opacity-60",
+                    )}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate">{a.nome}</span>
+                      <span className="flex items-center gap-1.5 truncate">
+                        {u.nome || "—"}
+                        {u.admin ? (
+                          <span className="rounded border border-border px-1 text-[10px] text-muted-foreground">
+                            admin
+                          </span>
+                        ) : null}
+                      </span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {a.email ?? "—"}
+                        {u.email ?? "—"}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
-                      {a.jaEntrou ? "já entrou" : "ainda não entrou"}
+                    <span className="flex shrink-0 items-center gap-1 text-[11px]">
+                      {!u.ativo ? (
+                        <span className="text-muted-foreground">Inativo</span>
+                      ) : u.convitePendente ? (
+                        <>
+                          <span
+                            className="text-warning"
+                            title="Ainda não confirmou o e-mail nem criou a senha"
+                          >
+                            Convite pendente
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7"
+                            title="Reenviar convite por e-mail"
+                            disabled={reenviarConvite.isPending}
+                            onClick={() => reenviarConvite.mutate(u.id)}
+                          >
+                            {reenviarConvite.isPending && reenviarConvite.variables === u.id ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Mail className="size-3.5 text-warning" />
+                            )}
+                          </Button>
+                        </>
+                      ) : u.ultimoAcesso ? (
+                        <span
+                          className="text-muted-foreground"
+                          title={new Date(u.ultimoAcesso).toLocaleString("pt-BR")}
+                        >
+                          entrou em {new Date(u.ultimoAcesso).toLocaleDateString("pt-BR")}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">ainda não entrou</span>
+                      )}
                     </span>
                   </li>
                 ))}

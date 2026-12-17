@@ -37,9 +37,15 @@ export const reenviarAcessoEmpresaFn = createServerFn({ method: "POST" })
     enviados: await (await repo()).reenviarAcesso(await ctx(), data.id),
   }));
 
-export const administradoresEmpresaFn = createServerFn({ method: "GET" })
+export const usuariosEmpresaFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
-  .handler(async ({ data }) => (await repo()).administradoresEmpresa(await ctx(), data.id));
+  .handler(async ({ data }) => (await repo()).usuariosEmpresa(await ctx(), data.id));
+
+export const reenviarConviteUsuarioFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ tenantId: z.string(), usuarioId: z.string() }).parse(d))
+  .handler(async ({ data }) => ({
+    email: await (await repo()).reenviarConviteUsuario(await ctx(), data.tenantId, data.usuarioId),
+  }));
 
 export const atualizarEmpresaFn = createServerFn({ method: "POST" })
   .validator((d: unknown) =>

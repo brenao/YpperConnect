@@ -10,42 +10,93 @@ import type { ContextoUsuario } from "@/services/current-user.server";
  */
 export async function enviarConvite(
   ctx: ContextoUsuario,
-  d: { id: string; nome: string; email: string; link: string | null; reenvio?: boolean },
+  d: { id: string; nome: string; email: string; link: string | null },
 ): Promise<void> {
   const { enfileirar } = await import("@/repositories/notificacoes.repo");
-  const { urlDoApp } = await import("@/repositories/usuarios.repo");
-
   const email = d.email.trim().toLowerCase();
-  const primeiroNome = d.nome.trim().split(/\s+/)[0] ?? d.nome;
-  const cnpj = await cnpjDaEmpresa(ctx.tenantId);
-
-  // O caminho principal é o Primeiro acesso (e-mail + CNPJ + código): não
-  // expira e não é consumido por antivírus que abrem links do e-mail.
-  const passos =
-    `Para criar sua senha:\n` +
-    `1. Acesse ${urlDoApp()}/primeiro-acesso\n` +
-    `2. Informe este e-mail (${email})` +
-    (cnpj ? ` e o CNPJ da empresa: ${cnpj}` : " e o CNPJ da empresa") +
-    `\n3. Digite o código de 6 dígitos que enviaremos e crie sua senha.`;
-  const atalho = d.link
-    ? `\n\nSe preferir, use o link direto (vale uma vez, por 24 horas):\n${d.link}`
-    : "";
-  const abertura = d.reenvio
-    ? `Seu acesso à empresa ${ctx.tenantNome} no BeagleOne está esperando por você.`
-    : `${ctx.nome} adicionou você à empresa ${ctx.tenantNome} no BeagleOne.`;
-
   await enfileirar({
     tipo: "boas_vindas",
     destinatarioId: d.id,
     destinatarioEmail: email,
-    assunto: `${d.reenvio ? "Lembrete: convite" : "Convite"} para ${ctx.tenantNome} no BeagleOne`,
-    corpo: `Olá, ${primeiroNome}!\n\n${abertura}\n\n${passos}${atalho}\n\n—\nBeagleOne`,
+    assunto: `Convite para ${ctx.tenantNome} no BeagleOne`,
+    corpo: await corpoConvite({
+      tenantId: ctx.tenantId,
+      nome: d.nome,
+      email,
+      link: d.link,
+      abertura: `${ctx.nome} adicionou você à empresa ${ctx.tenantNome} no BeagleOne.`,
+    }),
   });
 
   // Falha de envio não desfaz o cadastro: a notificação fica na fila com
   // status de erro e é tentada de novo nas próximas passadas.
   const { processarFila } = await import("@/services/notificacoes.server");
   await processarFila();
+}
+
+/**
+ * Lembrete do convite para quem ainda não criou a senha. Usado pelo
+ * administrador da empresa e pelo operador da plataforma (que não é
+ * membro da empresa): grava direto na fila da empresa informada.
+ */
+export async function enviarLembreteConvite(d: {
+  tenantId: string;
+  empresa: string;
+  usuarioId: string;
+  nome: string;
+  email: string;
+}): Promise<void> {
+  const email = d.email.trim().toLowerCase();
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const { error } = await getSupabaseAdmin()
+    .from("notificacoes")
+    .insert({
+      tenant_id: d.tenantId,
+      tipo: "boas_vindas",
+      destinatario_id: d.usuarioId,
+      destinatario_email: email,
+      assunto: `Lembrete: convite para ${d.empresa} no BeagleOne`,
+      corpo: await corpoConvite({
+        tenantId: d.tenantId,
+        nome: d.nome,
+        email,
+        link: null,
+        abertura: `Seu acesso à empresa ${d.empresa} no BeagleOne está esperando por você.`,
+      }),
+    });
+  if (error) throw new Error(error.message);
+  try {
+    const { processarFila } = await import("@/services/notificacoes.server");
+    await processarFila();
+  } catch (e) {
+    console.error("Lembrete de convite ficou na fila para nova tentativa:", e);
+  }
+}
+
+/**
+ * O caminho principal é o Primeiro acesso (e-mail + CNPJ + código): não
+ * expira e não é consumido por antivírus que abrem links do e-mail.
+ */
+async function corpoConvite(d: {
+  tenantId: string;
+  nome: string;
+  email: string;
+  link: string | null;
+  abertura: string;
+}): Promise<string> {
+  const { urlDoApp } = await import("@/repositories/usuarios.repo");
+  const primeiroNome = d.nome.trim().split(/\s+/)[0] || "olá";
+  const cnpj = await cnpjDaEmpresa(d.tenantId);
+  const passos =
+    `Para criar sua senha:\n` +
+    `1. Acesse ${urlDoApp()}/primeiro-acesso\n` +
+    `2. Informe este e-mail (${d.email})` +
+    (cnpj ? ` e o CNPJ da empresa: ${cnpj}` : " e o CNPJ da empresa") +
+    `\n3. Digite o código de 6 dígitos que enviaremos e crie sua senha.`;
+  const atalho = d.link
+    ? `\n\nSe preferir, use o link direto (vale uma vez, por 24 horas):\n${d.link}`
+    : "";
+  return `Olá, ${primeiroNome}!\n\n${d.abertura}\n\n${passos}${atalho}\n\n—\nBeagleOne`;
 }
 
 /** CNPJ da empresa formatado (00.000.000/0000-00), ou null. */

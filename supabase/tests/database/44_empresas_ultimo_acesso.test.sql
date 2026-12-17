@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(4);
+select plan(7);
 
 insert into auth.users (id, email, last_sign_in_at) values
   ('00000000-0000-0000-0000-0000000044aa', 'op@plataforma44.com', now()),
@@ -33,6 +33,16 @@ select is((select ultimo_acesso from public.listar_empresas() where slug = 'beta
           'Empresa sem nenhum acesso');
 select is((select usuarios_acessaram::int from public.listar_empresas() where slug = 'beta-44'), 0,
           'Ninguem entrou na Beta');
+
+-- 5 a 7: operador ve os usuarios da empresa, com convite pendente
+select is((select count(*)::int from public.usuarios_empresa_plataforma((select alfa from t))), 2,
+          'Operador ve os usuarios da empresa');
+select is((select usuario_id from public.usuarios_empresa_plataforma((select alfa from t)) where convite_pendente),
+          '00000000-0000-0000-0000-0000000044cc'::uuid, 'Quem nunca entrou aparece com convite pendente');
+select set_config('request.jwt.claims',
+  json_build_object('sub', '00000000-0000-0000-0000-0000000044bb', 'role', 'authenticated')::text, true);
+select throws_ok(format('select * from public.usuarios_empresa_plataforma(%L)', (select alfa from t)),
+                 '42501', null, 'Cliente nao ve a lista da plataforma');
 
 select * from finish();
 rollback;
