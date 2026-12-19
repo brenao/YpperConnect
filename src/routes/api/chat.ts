@@ -153,6 +153,10 @@ export const Route = createFileRoute("/api/chat")({
             model: gateway(AI_MODEL),
             tools,
             stopWhen: stepCountIs(5),
+            // Modelos com raciocínio não aceitam ferramentas no endpoint de chat
+            // com reasoning_effort ligado; "none" também deixa a resposta mais
+            // rápida e barata. Endpoints que não conhecem o campo o ignoram.
+            providerOptions: { openaiCompatible: { reasoningEffort: "none" } },
             system: avaliacao.ofensaComPedido
               ? `${SYSTEM_PROMPT}\n\nO usuário está frustrado e usou palavras ofensivas: ignore a ofensa, responda com calma e foque no problema.`
               : SYSTEM_PROMPT,
