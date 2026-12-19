@@ -48,6 +48,7 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
           porPrioridade[p] = (porPrioridade[p] ?? 0) + 1;
         }
         return {
+          empresa: ctx.tenantNome,
           escopo: e,
           totalAbertos: lista.length,
           comPrazoEstourado: lista.filter((c) => c.prazoSla.getTime() < agora).length,
@@ -73,6 +74,7 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
           .filter((c) => !prioridade || c.prioridade === prioridade)
           .filter((c) => !somenteAtrasados || c.prazoSla.getTime() < agora);
         return {
+          empresa: ctx.tenantNome,
           total: lista.length,
           mostrando: Math.min(lista.length, MAX_LISTA),
           chamados: lista.slice(0, MAX_LISTA).map((c) => ({

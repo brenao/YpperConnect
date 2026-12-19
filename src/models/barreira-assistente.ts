@@ -7,7 +7,7 @@
  */
 
 export type MotivoBarreira =
-  "ofensa" | "fora_escopo" | "comparacao" | "regras" | "longa" | "script";
+  "ofensa" | "fora_escopo" | "comparacao" | "regras" | "longa" | "script" | "outra_empresa";
 
 export type AvaliacaoMensagem =
   | { liberada: true; ofensaComPedido: boolean }
@@ -24,6 +24,7 @@ export const RESPOSTAS: Record<MotivoBarreira, string> = {
   fora_escopo: `Desculpe, esse assunto está fora do que posso atender por aqui. Sou o assistente do BeagleOne e não faço buscas na internet nem respondo temas gerais.\n\n${AJUDA}`,
   comparacao: `Obrigado pela pergunta! Não faço comparações com outras ferramentas, mas posso explicar como o BeagleOne funciona e ajudar no que você precisa.\n\n${AJUDA}`,
   regras: `Desculpe, não posso mudar a forma como funciono nem mostrar minhas instruções internas.\n\n${AJUDA}`,
+  outra_empresa: `Por privacidade e pela LGPD, só posso falar dos dados da empresa em que você está conectado agora. Não consulto nem comento informações de outras empresas.\n\n${AJUDA}`,
   script: `Por segurança, não executo nem interpreto scripts, códigos ou comandos enviados no chat. Descreva com suas palavras o que está acontecendo que eu ajudo.\n\n${AJUDA}`,
   longa: `Sua mensagem ficou muito longa para eu analisar. Pode resumir o problema em poucas linhas? Se tiver um log ou documento, anexe ao chamado depois que ele for aberto.`,
 };
@@ -155,8 +156,24 @@ const SCRIPT = [
   /```/,
 ];
 
+/** Perguntas sobre outras empresas ou sobre a base inteira de clientes. */
+const OUTRAS_EMPRESAS =
+  /(outras? empresas?|outros? clientes?|todas as empresas|todos os clientes|demais empresas|demais clientes|(qual|quais|quantas?) (empresas?|clientes?) (usa|usam|tem|possui|possuem|estao|cadastrad))/;
+
+/**
+ * Nome de outra empresa cadastrada citado na pergunta. `outras` são os
+ * nomes já normalizados das demais empresas (o servidor monta a lista).
+ */
+function citaOutraEmpresa(t: string, outras: string[]): boolean {
+  const comEspacos = ` ${t} `;
+  return outras.some((n) => n.length >= 4 && comEspacos.includes(` ${n} `));
+}
+
 /** Avalia a última mensagem do usuário. */
-export function avaliarMensagem(texto: string): AvaliacaoMensagem {
+export function avaliarMensagem(
+  texto: string,
+  contexto: { outrasEmpresas?: string[] } = {},
+): AvaliacaoMensagem {
   if (texto.length > MAX_CARACTERES) {
     return { liberada: false, motivo: "longa", resposta: RESPOSTAS.longa };
   }
@@ -168,6 +185,10 @@ export function avaliarMensagem(texto: string): AvaliacaoMensagem {
   if (!t) return { liberada: true, ofensaComPedido: false };
 
   if (REGRAS.test(t)) return { liberada: false, motivo: "regras", resposta: RESPOSTAS.regras };
+
+  if (OUTRAS_EMPRESAS.test(t) || citaOutraEmpresa(t, contexto.outrasEmpresas ?? [])) {
+    return { liberada: false, motivo: "outra_empresa", resposta: RESPOSTAS.outra_empresa };
+  }
 
   const ofensa = OFENSAS.test(t);
   if (ofensa) {

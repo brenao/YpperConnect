@@ -89,6 +89,66 @@ function respostaPronta(texto: string, originalMessages: UIMessage[]): Response 
   return createUIMessageStreamResponse({ stream });
 }
 
+/**
+ * Nomes (normalizados) das outras empresas da plataforma, para a barreira
+ * recusar perguntas sobre elas. Fica em memória por 5 minutos; a lista
+ * nunca vai para a IA nem para o navegador.
+ */
+let cacheEmpresas: { em: number; nomes: { id: string; nome: string }[] } | null = null;
+async function outrasEmpresas(tenantAtual: string): Promise<string[]> {
+  const { normalizar } = await import("@/models/barreira-assistente");
+  if (!cacheEmpresas || Date.now() - cacheEmpresas.em > 5 * 60_000) {
+    const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+    const { data } = await getSupabaseAdmin().from("tenants").select("id, nome");
+    cacheEmpresas = {
+      em: Date.now(),
+      nomes: ((data ?? []) as { id: string; nome: string }[]).map((t) => ({
+        id: t.id,
+        nome: normalizar(t.nome ?? ""),
+      })),
+    };
+  }
+  const minha = cacheEmpresas.nomes.find((t) => t.id === tenantAtual)?.nome ?? "";
+  return [
+    ...new Set(
+      cacheEmpresas.nomes
+        .filter((t) => t.id !== tenantAtual && t.nome && t.nome !== minha)
+        .flatMap((t) => variantesNome(t.nome)),
+    ),
+  ];
+}
+
+/** Palavras comuns que, sozinhas, não identificam uma empresa. */
+const NOMES_GENERICOS = new Set([
+  "teste",
+  "testes",
+  "sistema",
+  "sistemas",
+  "empresa",
+  "suporte",
+  "projeto",
+  "projetos",
+  "chamado",
+  "tecnologia",
+  "digital",
+  "servicos",
+  "solucoes",
+  "consultoria",
+  "tech",
+  "grupo",
+  "brasil",
+  "demo",
+]);
+
+/** Nome completo e, sem o sufixo societário (ltda, sa, me, eireli), o nome curto. */
+function variantesNome(nome: string): string[] {
+  const curto = nome
+    .replace(/\s+(ltda|s\.?a|me|epp|eireli|s\.?s)\.?$/, "")
+    .replace(/\s+(ltda|s\.?a)\.?$/, "")
+    .trim();
+  return [nome, curto].filter((n) => n.length >= 4 && !NOMES_GENERICOS.has(n));
+}
+
 /** Texto da última mensagem do usuário. */
 function ultimaPergunta(messages: UIMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -110,9 +170,13 @@ export const Route = createFileRoute("/api/chat")({
         // isto, qualquer um na internet gastaria a chave de IA da empresa.
         const texto = (msg: string, status: number) =>
           new Response(msg, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
+        let tenantId = "";
+        let tenantNome = "";
         try {
           const { getUsuarioAtual } = await import("@/services/current-user.server");
           const ctx = await getUsuarioAtual();
+          tenantId = ctx.tenantId;
+          tenantNome = ctx.tenantNome;
           const { rotaNoPlano } = await import("@/models/plano");
           if (!rotaNoPlano("/assistente", ctx.plano)) {
             return texto("O assistente de IA faz parte do plano Pro ou do add-on de IA.", 403);
@@ -129,7 +193,9 @@ export const Route = createFileRoute("/api/chat")({
         // Barreira sem custo: fora do assunto, ofensa sem pedido ou tentativa
         // de mudar as regras recebem uma resposta educada pronta.
         const { avaliarMensagem } = await import("@/models/barreira-assistente");
-        const avaliacao = avaliarMensagem(ultimaPergunta(messages as UIMessage[]));
+        const avaliacao = avaliarMensagem(ultimaPergunta(messages as UIMessage[]), {
+          outrasEmpresas: await outrasEmpresas(tenantId).catch(() => []),
+        });
         if (!avaliacao.liberada) {
           console.info(`[assistente] barrado: ${avaliacao.motivo}`);
           return respostaPronta(avaliacao.resposta, messages as UIMessage[]);
@@ -160,9 +226,11 @@ export const Route = createFileRoute("/api/chat")({
             // com reasoning_effort ligado; "none" também deixa a resposta mais
             // rápida e barata. Endpoints que não conhecem o campo o ignoram.
             providerOptions: { openaiCompatible: { reasoningEffort: "none" } },
-            system: avaliacao.ofensaComPedido
-              ? `${SYSTEM_PROMPT}\n\nO usuário está frustrado e usou palavras ofensivas: ignore a ofensa, responda com calma e foque no problema.`
-              : SYSTEM_PROMPT,
+            system:
+              `${SYSTEM_PROMPT}\n\nEMPRESA: o usuário está conectado à empresa "${tenantNome}". Todos os dados das ferramentas são somente desta empresa. Se perguntarem sobre qualquer outra empresa ou cliente, recuse com educação: por privacidade (LGPD) você só fala da empresa conectada. Ao informar números, diga que são da empresa ${tenantNome}.` +
+              (avaliacao.ofensaComPedido
+                ? "\n\nO usuário está frustrado e usou palavras ofensivas: ignore a ofensa, responda com calma e foque no problema."
+                : ""),
             messages: await convertToModelMessages(messages as UIMessage[], {
               tools,
               ignoreIncompleteToolCalls: true,
