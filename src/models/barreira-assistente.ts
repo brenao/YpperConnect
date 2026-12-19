@@ -122,7 +122,7 @@ const FORA_ESCOPO = [
   /(pesquis|busc|procur)\w*\s+(na|no|pela|pelo)\s+(internet|web|google|youtube)/,
   /previsao do tempo|como esta o tempo|vai chover/,
   /(cotacao|preco|valor) do (dolar|euro|bitcoin)|(^|\s)(bitcoin|bolsa de valores)(\s|$)/,
-  /receita de|como (fazer|preparar) (um |uma )?(bolo|pao|comida|pizza|lasanha)/,
+  /receita de|como (fazer|faco|faz|preparar|preparo) (um |uma |o |a )?(bolo|pao|comida|pizza|lasanha|torta|doce|bolinho|brigadeiro|arroz|feijao|churrasco)/,
   /letra da musica|(^|\s)(cifra|horoscopo|signo)(\s|$)/,
   /resultado do jogo|placar|campeonato|brasileirao|copa do mundo|(^|\s)(futebol|flamengo|corinthians|palmeiras|sao paulo fc)(\s|$)/,
   /(^|\s)(noticias?|eleicao|eleicoes|presidente do brasil|partido politico)(\s|$)/,

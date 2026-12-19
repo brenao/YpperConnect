@@ -1,0 +1,158 @@
+import { tool } from "ai";
+import { z } from "zod";
+import type { ContextoUsuario } from "@/services/current-user.server";
+import { PRIORITY_LABEL, STATUS_LABEL, type TicketStatus } from "@/models/itsm-types";
+
+/**
+ * Ferramentas de consulta do assistente. Só leitura, sempre com o
+ * cliente da sessão: o banco (RLS) mostra apenas o que o próprio
+ * usuário já pode ver nas telas. Nada aqui cria, altera ou apaga.
+ */
+
+const ABERTOS: TicketStatus[] = ["novo", "triagem", "em_andamento", "aguardando"];
+const MAX_LISTA = 10;
+
+const escopo = z
+  .enum(["meus", "todos"])
+  .describe(
+    "meus = chamados que o usuário abriu ou que estão com ele; todos = todos os que o usuário pode ver",
+  );
+
+function dataBr(d: Date | null): string | null {
+  return d ? d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null;
+}
+
+export function ferramentasDoAssistente(ctx: ContextoUsuario) {
+  const carregarAbertos = async (e: "meus" | "todos") => {
+    const { listarChamados } = await import("@/repositories/chamados.repo");
+    const lista = await listarChamados({ status: ABERTOS, limite: 2000 });
+    return e === "meus"
+      ? lista.filter((c) => c.solicitanteId === ctx.id || c.responsavelId === ctx.id)
+      : lista;
+  };
+
+  return {
+    resumoChamados: tool({
+      description:
+        "Conta os chamados em aberto (novo, em triagem, em andamento, aguardando) por situação e prioridade, e quantos estão com o prazo estourado. Use para perguntas como 'quantos chamados estão abertos?'.",
+      inputSchema: z.object({ escopo }),
+      execute: async ({ escopo: e }) => {
+        const lista = await carregarAbertos(e);
+        const agora = Date.now();
+        const porSituacao: Record<string, number> = {};
+        const porPrioridade: Record<string, number> = {};
+        for (const c of lista) {
+          const s = STATUS_LABEL[c.status];
+          const p = PRIORITY_LABEL[c.prioridade];
+          porSituacao[s] = (porSituacao[s] ?? 0) + 1;
+          porPrioridade[p] = (porPrioridade[p] ?? 0) + 1;
+        }
+        return {
+          escopo: e,
+          totalAbertos: lista.length,
+          comPrazoEstourado: lista.filter((c) => c.prazoSla.getTime() < agora).length,
+          porSituacao,
+          porPrioridade,
+        };
+      },
+    }),
+
+    listarChamadosAbertos: tool({
+      description: `Lista até ${MAX_LISTA} chamados em aberto, os mais recentes primeiro, com código, título, situação, prioridade, prazo e responsável.`,
+      inputSchema: z.object({
+        escopo,
+        prioridade: z
+          .enum(["P1", "P2", "P3", "P4"])
+          .optional()
+          .describe("Filtra por prioridade, se o usuário pedir"),
+        somenteAtrasados: z.boolean().optional().describe("true = só os com prazo estourado"),
+      }),
+      execute: async ({ escopo: e, prioridade, somenteAtrasados }) => {
+        const agora = Date.now();
+        const lista = (await carregarAbertos(e))
+          .filter((c) => !prioridade || c.prioridade === prioridade)
+          .filter((c) => !somenteAtrasados || c.prazoSla.getTime() < agora);
+        return {
+          total: lista.length,
+          mostrando: Math.min(lista.length, MAX_LISTA),
+          chamados: lista.slice(0, MAX_LISTA).map((c) => ({
+            codigo: c.codigo,
+            titulo: c.titulo,
+            situacao: STATUS_LABEL[c.status],
+            prioridade: PRIORITY_LABEL[c.prioridade],
+            prazo: dataBr(c.prazoSla),
+            atrasado: c.prazoSla.getTime() < agora,
+            responsavel: c.responsavelNome ?? "sem responsável",
+            link: `/chamados?id=${c.id}`,
+          })),
+        };
+      },
+    }),
+
+    consultarChamado: tool({
+      description:
+        "Mostra a situação de um chamado pelo código (por exemplo INC-1024, REQ-1003). Use quando o usuário citar um código.",
+      inputSchema: z.object({
+        codigo: z.string().min(3).max(20).describe("Código do chamado, como INC-1024"),
+      }),
+      execute: async ({ codigo }) => {
+        const { buscarChamadoPorCodigo } = await import("@/repositories/chamados.repo");
+        const c = await buscarChamadoPorCodigo(codigo.trim().toUpperCase());
+        if (!c) return { encontrado: false, codigo };
+        return {
+          encontrado: true,
+          codigo: c.codigo,
+          titulo: c.titulo,
+          situacao: STATUS_LABEL[c.status],
+          prioridade: PRIORITY_LABEL[c.prioridade],
+          sistema: c.sistemaNome,
+          servico: c.servicoNome,
+          solicitante: c.solicitanteNome,
+          responsavel: c.responsavelNome ?? "sem responsável",
+          equipe: c.equipeNome,
+          abertoEm: dataBr(c.criadoEm),
+          prazo: dataBr(c.prazoSla),
+          resolvidoEm: dataBr(c.resolvidoEm),
+          solucao: c.descricaoEncerramento,
+          link: `/chamados?id=${c.id}`,
+        };
+      },
+    }),
+
+    buscarArtigos: tool({
+      description:
+        "Procura artigos publicados na base de conhecimento da empresa. Use antes de propor um chamado, quando houver uma solução conhecida.",
+      inputSchema: z.object({
+        termos: z.string().min(2).max(100).describe("Palavras-chave do problema"),
+      }),
+      execute: async ({ termos }) => {
+        const { listarArtigos } = await import("@/repositories/artigos.repo");
+        const normal = (t: string) =>
+          t
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase();
+        const palavras = normal(termos)
+          .split(/\s+/)
+          .filter((p) => p.length >= 3);
+        const artigos = (await listarArtigos())
+          .filter((a) => a.status === "publicado")
+          .map((a) => {
+            const texto = normal(`${a.titulo} ${a.resumo ?? ""} ${a.conteudo}`);
+            return { a, pontos: palavras.filter((p) => texto.includes(p)).length };
+          })
+          .filter((x) => x.pontos > 0)
+          .sort((x, y) => y.pontos - x.pontos)
+          .slice(0, 3);
+        return {
+          encontrados: artigos.length,
+          artigos: artigos.map(({ a }) => ({
+            titulo: a.titulo,
+            resumo: a.resumo ?? a.conteudo.slice(0, 400),
+            link: "/conhecimento",
+          })),
+        };
+      },
+    }),
+  };
+}

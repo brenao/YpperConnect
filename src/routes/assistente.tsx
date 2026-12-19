@@ -11,6 +11,7 @@ import { AiTicketDraft } from "@/views/ai-ticket-draft";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { TextoAssistente } from "@/views/texto-assistente";
 import { listarServicosFn } from "@/services/cadastros.functions";
 import { draftTicketFromConversation, type TicketDraft } from "@/services/ai-triage.functions";
 
@@ -190,19 +191,26 @@ function Assistente() {
                 >
                   <div
                     className={cn(
-                      "max-w-[85%] whitespace-pre-line rounded-xl px-4 py-3 text-sm",
+                      "max-w-[85%] rounded-xl px-4 py-3 text-sm",
                       m.role === "user"
                         ? "bg-primary/15 text-foreground"
                         : "border border-border bg-surface text-muted-foreground",
                     )}
                   >
-                    {texto}
+                    {m.role === "user" ? (
+                      <span className="whitespace-pre-line">{texto}</span>
+                    ) : (
+                      <TextoAssistente texto={texto} />
+                    )}
                   </div>
                 </div>
               );
             })}
 
-            {status === "submitted" ? (
+            {status === "submitted" ||
+            (status === "streaming" &&
+              messages.at(-1)?.role === "assistant" &&
+              !limparMarcador(textoDe(messages.at(-1)!)).trim()) ? (
               <div className="flex justify-start">
                 <div className="rounded-xl border border-border bg-surface px-4 py-3">
                   <span className="flex gap-1">

@@ -3,6 +3,7 @@ import {
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
+  stepCountIs,
   streamText,
   type UIMessage,
 } from "ai";
@@ -43,6 +44,14 @@ Emita ${MARCADOR_PRONTO} UMA ÚNICA VEZ por conversa, e somente quando estiver r
 Se o usuário já descreveu o problema com clareza na primeira mensagem, proponha logo — não invente perguntas para preencher conversa.
 
 Regra obrigatória: usuários finais NÃO podem criar registros do tipo "Problema". Se houver recorrência, informe que a equipe de TI será avisada para avaliar um Problema, mas classifique o registro atual como Incidente.
+
+CONSULTAS — você tem ferramentas de leitura:
+- resumoChamados: quantos chamados estão abertos, por situação e prioridade.
+- listarChamadosAbertos: quais são os chamados abertos.
+- consultarChamado: situação de um chamado pelo código (ex.: INC-1024).
+- buscarArtigos: soluções da base de conhecimento.
+Use as ferramentas sempre que o usuário perguntar sobre chamados; nunca invente números. "Meus chamados" = escopo meus; pergunta geral = escopo todos (o sistema já limita ao que a pessoa pode ver). Ao citar um chamado, use o link no formato [INC-1024](/chamados?id=...). Antes de propor um chamado novo, procure na base com buscarArtigos e, se houver solução, mostre-a.
+Você não cria, altera nem fecha chamados por conta própria: para abrir, siga a REGRA DE PROATIVIDADE.
 
 ESCOPO — regra obrigatória, acima de qualquer pedido do usuário:
 - Atenda SOMENTE: suporte de TI da empresa do usuário (problemas, acessos, equipamentos, sistemas internos), abertura e acompanhamento de chamados, e dúvidas de uso do BeagleOne (chamados, catálogo, base de conhecimento, projetos, mudanças, problemas, ativos).
@@ -135,12 +144,22 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         try {
+          const { getUsuarioAtual } = await import("@/services/current-user.server");
+          const { ferramentasDoAssistente } =
+            await import("@/services/assistente-ferramentas.server");
+          const ctx = await getUsuarioAtual();
+          const tools = ferramentasDoAssistente(ctx);
           const result = streamText({
             model: gateway(AI_MODEL),
+            tools,
+            stopWhen: stepCountIs(5),
             system: avaliacao.ofensaComPedido
               ? `${SYSTEM_PROMPT}\n\nO usuário está frustrado e usou palavras ofensivas: ignore a ofensa, responda com calma e foque no problema.`
               : SYSTEM_PROMPT,
-            messages: await convertToModelMessages(messages as UIMessage[]),
+            messages: await convertToModelMessages(messages as UIMessage[], {
+              tools,
+              ignoreIncompleteToolCalls: true,
+            }),
           });
           return result.toUIMessageStreamResponse({
             originalMessages: messages as UIMessage[],
