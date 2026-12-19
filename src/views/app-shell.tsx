@@ -33,6 +33,7 @@ import {
   Network,
   ChevronDown,
   type LucideIcon,
+  FolderKanban,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
@@ -135,6 +136,12 @@ const navAdministracao = [
     to: "/administracao/calendario",
     label: "Calendário",
     icon: CalendarDays,
+    modulo: "/administracao",
+  },
+  {
+    to: "/administracao/projetos",
+    label: "Projetos",
+    icon: FolderKanban,
     modulo: "/administracao",
   },
   {

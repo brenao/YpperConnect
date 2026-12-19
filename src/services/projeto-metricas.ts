@@ -211,6 +211,8 @@ export function resumoParaIa(dados: {
   riscosAbertos: number;
   atencoesAbertas: number;
   diasSemAtualizar: number | null;
+  /** false = a empresa desligou o acompanhamento semanal: não avaliar. */
+  acompanhamentoAtivo?: boolean;
   temBaseline: boolean;
   esperado: number;
   real: number;
@@ -242,9 +244,11 @@ export function resumoParaIa(dados: {
     `Riscos abertos: ${dados.riscosAbertos}`,
     `Pontos de atenção abertos: ${dados.atencoesAbertas}`,
     `Baseline registrada: ${dados.temBaseline ? "sim" : "não"}`,
-    dados.diasSemAtualizar === null
-      ? `Atualizações de status: nenhuma registrada`
-      : `Dias desde a última atualização de status: ${dados.diasSemAtualizar}`,
+    dados.acompanhamentoAtivo === false
+      ? `Atualizações de status: não usadas por esta empresa (não avalie esse ponto)`
+      : dados.diasSemAtualizar === null
+        ? `Atualizações de status: nenhuma registrada`
+        : `Dias desde a última atualização de status: ${dados.diasSemAtualizar}`,
     `Progresso esperado hoje: ${dados.esperado}%`,
     `Progresso real: ${dados.real}%`,
   ].join("\n");

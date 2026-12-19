@@ -7,7 +7,7 @@
  * cobra prazo precisa saber por quê.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,14 +33,20 @@ export function ProjectBaseline({
   estado,
   editavel,
   onSalvo,
+  abrirSinal,
 }: {
   projetoId: string;
   baselines: Baseline[];
   estado: EstadoBaseline;
   editavel: boolean;
   onSalvo: () => void;
+  /** Muda de valor para abrir o diálogo de salvar baseline. */
+  abrirSinal?: number;
 }) {
   const [dialogo, setDialogo] = useState(false);
+  useEffect(() => {
+    if (abrirSinal && editavel) setDialogo(true);
+  }, [abrirSinal, editavel]);
   const [historico, setHistorico] = useState(false);
   const [justificativa, setJustificativa] = useState("");
 

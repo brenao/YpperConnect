@@ -36,7 +36,9 @@ import { ProjectTasks } from "@/views/project-tasks";
 import { ProjectBaseline } from "@/views/project-baseline";
 import { PainelValorAgregado } from "@/views/project-evm";
 import { sessaoFn } from "@/services/sessao.functions";
-import { ProjectCoach } from "@/views/project-coach";
+import { ProjectCoach, type AcaoDisponivel } from "@/views/project-coach";
+import { useConfiguracaoProjetos } from "@/views/use-configuracao-projetos";
+import type { AcaoCoach } from "@/services/ai-project-coach.functions";
 import { PainelAtencoes, PainelAtualizacoes, PainelRiscos } from "@/views/project-registros";
 import { PainelAcessos } from "@/views/project-acessos";
 import { SeletorStatusProjeto } from "@/views/seletor-status-projeto";
@@ -126,6 +128,10 @@ function DetalheProjeto() {
 
   const [editando, setEditando] = useState<Tarefa | undefined>(undefined);
   const [tarefaAberta, setTarefaAberta] = useState(false);
+  // Botões do Instrutor: cada número que muda abre o diálogo correspondente.
+  const [sinais, setSinais] = useState({ risco: 0, atencao: 0, acompanhamento: 0, baseline: 0 });
+  const [novoMarco, setNovoMarco] = useState(false);
+  const { acompanhamento } = useConfiguracaoProjetos();
 
   /**
    * Busca no histórico de acompanhamento.
@@ -336,6 +342,61 @@ function DetalheProjeto() {
   const estadoBaseline = compararComBaseline(tarefas, planejadoAtual);
 
   /**
+   * Botões do Instrutor. Seguem as mesmas permissões dos botões da tela:
+   * cronograma e registros com `editavel`, baseline com `gerencia`.
+   */
+  const abrirTarefa = (t: Tarefa | undefined, marco = false) => {
+    setNovoMarco(marco);
+    setEditando(t);
+    setTarefaAberta(true);
+  };
+  const sinal = (k: keyof typeof sinais) => setSinais((s) => ({ ...s, [k]: s[k] + 1 }));
+  const semResponsavel = folhas.find((t) => (vinculos.responsaveis[t.id] ?? []).length === 0);
+  const semPredecessora = folhas
+    .slice(1)
+    .find((t) => (vinculos.predecessoras[t.id] ?? []).length === 0);
+  const acoesCoach: Partial<Record<AcaoCoach, AcaoDisponivel>> = {
+    ...(editavel
+      ? {
+          criar_tarefa: { rotulo: "Criar tarefa", executar: () => abrirTarefa(undefined) },
+          criar_marco: { rotulo: "Criar marco", executar: () => abrirTarefa(undefined, true) },
+          ...(semResponsavel
+            ? {
+                definir_responsaveis: {
+                  rotulo: `Definir responsável: ${semResponsavel.nome}`,
+                  executar: () => abrirTarefa(semResponsavel),
+                },
+              }
+            : {}),
+          ...(semPredecessora
+            ? {
+                definir_predecessoras: {
+                  rotulo: `Definir predecessora: ${semPredecessora.nome}`,
+                  executar: () => abrirTarefa(semPredecessora),
+                },
+              }
+            : {}),
+          criar_risco: { rotulo: "Criar risco", executar: () => sinal("risco") },
+          registrar_atencao: {
+            rotulo: "Registrar ponto de atenção",
+            executar: () => sinal("atencao"),
+          },
+          ...(acompanhamento
+            ? {
+                registrar_acompanhamento: {
+                  rotulo: "Registrar acompanhamento",
+                  executar: () => sinal("acompanhamento"),
+                },
+              }
+            : {}),
+        }
+      : {}),
+    ...(gerencia
+      ? { salvar_baseline: { rotulo: "Salvar baseline", executar: () => sinal("baseline") } }
+      : {}),
+  };
+
+  /**
    * Dois papéis, e não um: `editavel` e `gerencia` vêm do servidor.
    *
    * `editavel` é quem escreve ANDAMENTO — inclui o responsável por
@@ -412,7 +473,12 @@ function DetalheProjeto() {
           <ArrowLeft className="size-3.5" /> Portfólio
         </Button>
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <section
+          className={cn(
+            "grid gap-3 sm:grid-cols-2",
+            acompanhamento ? "xl:grid-cols-5" : "xl:grid-cols-4",
+          )}
+        >
           <div className="panel p-4">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Situação</p>
             {/* Trocar a situação aqui, e não só no card do portfólio:
@@ -489,27 +555,31 @@ function DetalheProjeto() {
             ) : null}
           </div>
 
-          <div className="panel p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Acompanhamento</p>
-            <p className="mt-1 font-mono text-2xl font-semibold">
-              {semAtualizar === null ? "—" : `${semAtualizar}d`}
-            </p>
-            <p className="mt-1 flex items-center gap-1.5 text-xs">
-              <span
-                className={cn(
-                  "inline-block rounded-md border px-1.5 py-0.5 font-medium",
-                  SEMAFORO_CLASSE[semAcompanhamento],
-                )}
-              >
-                {semAcompanhamento === "verde"
-                  ? "em dia"
-                  : semAcompanhamento === "amarelo"
-                    ? "atrasado"
-                    : "sem registro"}
-              </span>
-              <span className="text-muted-foreground">desde a última atualização</span>
-            </p>
-          </div>
+          {acompanhamento ? (
+            <div className="panel p-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Acompanhamento
+              </p>
+              <p className="mt-1 font-mono text-2xl font-semibold">
+                {semAtualizar === null ? "—" : `${semAtualizar}d`}
+              </p>
+              <p className="mt-1 flex items-center gap-1.5 text-xs">
+                <span
+                  className={cn(
+                    "inline-block rounded-md border px-1.5 py-0.5 font-medium",
+                    SEMAFORO_CLASSE[semAcompanhamento],
+                  )}
+                >
+                  {semAcompanhamento === "verde"
+                    ? "em dia"
+                    : semAcompanhamento === "amarelo"
+                      ? "atrasado"
+                      : "sem registro"}
+                </span>
+                <span className="text-muted-foreground">desde a última atualização</span>
+              </p>
+            </div>
+          ) : null}
 
           {/* Investimento aparece sempre, mesmo sem valor: a ausência é
               informação. Com CAPEX e custo realizado, vira valor agregado
@@ -564,6 +634,7 @@ function DetalheProjeto() {
               estado={estadoBaseline}
               editavel={gerencia}
               onSalvo={invalidar}
+              abrirSinal={sinais.baseline}
             />
 
             <ProjectTasks
@@ -582,12 +653,13 @@ function DetalheProjeto() {
                 setTarefaAberta(true);
               }}
               onNovaTarefa={() => {
+                setNovoMarco(false);
                 setEditando(undefined);
                 setTarefaAberta(true);
               }}
             />
 
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className={cn("grid gap-4", acompanhamento ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
               {/* Risco, decisão pendente e acompanhamento seguem
                   `editavel`: registrar o que está acontecendo é trabalho
                   de quem executa, e exigir o gerente para isso faria o
@@ -595,6 +667,7 @@ function DetalheProjeto() {
               <PainelRiscos
                 projetoId={projectId}
                 riscos={riscos}
+                abrirNovo={sinais.risco}
                 editavel={editavel}
                 salvando={novoRisco.isPending}
                 atualizando={editarRisco.isPending}
@@ -604,6 +677,7 @@ function DetalheProjeto() {
               <PainelAtencoes
                 projetoId={projectId}
                 atencoes={atencoes}
+                abrirNovo={sinais.atencao}
                 editavel={editavel}
                 salvando={novaAtencao.isPending}
                 atualizando={editarAtencao.isPending}
@@ -614,22 +688,25 @@ function DetalheProjeto() {
                 onResolver={(id) => resolver.mutate(id)}
                 onReabrir={(id) => reabrir.mutate(id)}
               />
-              <PainelAtualizacoes
-                projetoId={projectId}
-                atualizacoes={atualizacoesVisiveis}
-                total={totalAtualizacoes}
-                busca={buscaTexto}
-                buscando={historico.isFetching}
-                verTodas={verTodas}
-                diasSemAtualizar={semAtualizar}
-                editavel={editavel}
-                salvando={novaAtualizacao.isPending}
-                atualizando={editarAtualizacao.isPending}
-                onBusca={setBuscaTexto}
-                onVerTodas={() => setVerTodas(true)}
-                onSalvar={(v) => novaAtualizacao.mutate(v)}
-                onEditar={(v) => editarAtualizacao.mutate(v)}
-              />
+              {acompanhamento ? (
+                <PainelAtualizacoes
+                  projetoId={projectId}
+                  abrirNovo={sinais.acompanhamento}
+                  atualizacoes={atualizacoesVisiveis}
+                  total={totalAtualizacoes}
+                  busca={buscaTexto}
+                  buscando={historico.isFetching}
+                  verTodas={verTodas}
+                  diasSemAtualizar={semAtualizar}
+                  editavel={editavel}
+                  salvando={novaAtualizacao.isPending}
+                  atualizando={editarAtualizacao.isPending}
+                  onBusca={setBuscaTexto}
+                  onVerTodas={() => setVerTodas(true)}
+                  onSalvar={(v) => novaAtualizacao.mutate(v)}
+                  onEditar={(v) => editarAtualizacao.mutate(v)}
+                />
+              ) : null}
             </div>
 
             {/* O instrutor é opcional por perfil: para quem não o
@@ -649,10 +726,13 @@ function DetalheProjeto() {
                   riscosAbertos: riscosAbertos.length,
                   atencoesAbertas: atencoesAbertas.length,
                   diasSemAtualizar: semAtualizar,
+                  acompanhamentoAtivo: acompanhamento,
                   temBaseline: estadoBaseline.temBaseline,
                   esperado,
                   real: progresso,
                 })}
+                acoes={acoesCoach}
+                ocultar={acompanhamento ? [] : ["registrar_acompanhamento"]}
               />
             ) : null}
           </TabsContent>
@@ -720,6 +800,7 @@ function DetalheProjeto() {
         predecessorasAtuais={editando ? (vinculos.predecessoras[editando.id] ?? []) : []}
         open={tarefaAberta}
         onOpenChange={setTarefaAberta}
+        novoMarco={novoMarco}
       />
     </AppShell>
   );

@@ -27,6 +27,7 @@ import { PainelTeams } from "@/views/teams-admin";
 import { PainelIntegracoes } from "@/views/integracoes-admin";
 import { PainelSegurancaEmpresa } from "@/views/seguranca-admin";
 import { PainelPersonalizacao } from "@/views/personalizacao-admin";
+import { PainelProjetosAdmin } from "@/views/projetos-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -1634,6 +1635,11 @@ export function Administracao({ secao }: { secao: SecaoAdministracao }) {
           {/* ---------------------------------------------- fornecedores */}
           <TabsContent value="fornecedores" className="mt-4">
             <PainelFornecedores isAdmin={isAdmin} />
+          </TabsContent>
+
+          {/* ------------------------------------------------- projetos */}
+          <TabsContent value="projetos" className="mt-4 max-w-3xl">
+            <PainelProjetosAdmin isAdmin={isAdmin} />
           </TabsContent>
 
           {/* -------------------------------------------- personalização */}

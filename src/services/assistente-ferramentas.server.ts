@@ -93,7 +93,10 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
       description:
         "Mostra a situação de um chamado pelo código (por exemplo INC-1024, REQ-1003). Use quando o usuário citar um código.",
       inputSchema: z.object({
-        codigo: z.string().min(3).max(20).describe("Código do chamado, como INC-1024"),
+        codigo: z
+          .string()
+          .regex(/^[A-Za-z]{2,6}-\d{1,8}$/, "Código inválido")
+          .describe("Código do chamado, como INC-1024"),
       }),
       execute: async ({ codigo }) => {
         const { buscarChamadoPorCodigo } = await import("@/repositories/chamados.repo");
@@ -123,7 +126,12 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
       description:
         "Procura artigos publicados na base de conhecimento da empresa. Use antes de propor um chamado, quando houver uma solução conhecida.",
       inputSchema: z.object({
-        termos: z.string().min(2).max(100).describe("Palavras-chave do problema"),
+        termos: z
+          .string()
+          .min(2)
+          .max(100)
+          .regex(/^[\p{L}\p{N}\s.,\-/]+$/u, "Use só palavras")
+          .describe("Palavras-chave do problema"),
       }),
       execute: async ({ termos }) => {
         const { listarArtigos } = await import("@/repositories/artigos.repo");

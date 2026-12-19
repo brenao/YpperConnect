@@ -46,6 +46,7 @@ import { Route as AdministracaoFornecedoresRouteImport } from './routes/administ
 import { Route as AdministracaoIntegracoesRouteImport } from './routes/administracao.integracoes'
 import { Route as AdministracaoNotificacoesRouteImport } from './routes/administracao.notificacoes'
 import { Route as AdministracaoPersonalizacaoRouteImport } from './routes/administracao.personalizacao'
+import { Route as AdministracaoProjetosRouteImport } from './routes/administracao.projetos'
 import { Route as AdministracaoSegurancaRouteImport } from './routes/administracao.seguranca'
 import { Route as AdministracaoSistemasRouteImport } from './routes/administracao.sistemas'
 import { Route as AdministracaoUsuariosRouteImport } from './routes/administracao.usuarios'
@@ -253,6 +254,11 @@ const AdministracaoPersonalizacaoRoute =
     path: '/administracao/personalizacao',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdministracaoProjetosRoute = AdministracaoProjetosRouteImport.update({
+  id: '/administracao/projetos',
+  path: '/administracao/projetos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdministracaoSegurancaRoute = AdministracaoSegurancaRouteImport.update({
   id: '/administracao/seguranca',
   path: '/administracao/seguranca',
@@ -371,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
   '/administracao/personalizacao': typeof AdministracaoPersonalizacaoRoute
+  '/administracao/projetos': typeof AdministracaoProjetosRoute
   '/administracao/seguranca': typeof AdministracaoSegurancaRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
@@ -426,6 +433,7 @@ export interface FileRoutesByTo {
   '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
   '/administracao/personalizacao': typeof AdministracaoPersonalizacaoRoute
+  '/administracao/projetos': typeof AdministracaoProjetosRoute
   '/administracao/seguranca': typeof AdministracaoSegurancaRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
@@ -482,6 +490,7 @@ export interface FileRoutesById {
   '/administracao/integracoes': typeof AdministracaoIntegracoesRoute
   '/administracao/notificacoes': typeof AdministracaoNotificacoesRoute
   '/administracao/personalizacao': typeof AdministracaoPersonalizacaoRoute
+  '/administracao/projetos': typeof AdministracaoProjetosRoute
   '/administracao/seguranca': typeof AdministracaoSegurancaRoute
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
@@ -539,6 +548,7 @@ export interface FileRouteTypes {
     | '/administracao/integracoes'
     | '/administracao/notificacoes'
     | '/administracao/personalizacao'
+    | '/administracao/projetos'
     | '/administracao/seguranca'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
@@ -594,6 +604,7 @@ export interface FileRouteTypes {
     | '/administracao/integracoes'
     | '/administracao/notificacoes'
     | '/administracao/personalizacao'
+    | '/administracao/projetos'
     | '/administracao/seguranca'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
@@ -649,6 +660,7 @@ export interface FileRouteTypes {
     | '/administracao/integracoes'
     | '/administracao/notificacoes'
     | '/administracao/personalizacao'
+    | '/administracao/projetos'
     | '/administracao/seguranca'
     | '/administracao/sistemas'
     | '/administracao/usuarios'
@@ -705,6 +717,7 @@ export interface RootRouteChildren {
   AdministracaoIntegracoesRoute: typeof AdministracaoIntegracoesRoute
   AdministracaoNotificacoesRoute: typeof AdministracaoNotificacoesRoute
   AdministracaoPersonalizacaoRoute: typeof AdministracaoPersonalizacaoRoute
+  AdministracaoProjetosRoute: typeof AdministracaoProjetosRoute
   AdministracaoSegurancaRoute: typeof AdministracaoSegurancaRoute
   AdministracaoSistemasRoute: typeof AdministracaoSistemasRoute
   AdministracaoUsuariosRoute: typeof AdministracaoUsuariosRoute
@@ -985,6 +998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdministracaoPersonalizacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/administracao/projetos': {
+      id: '/administracao/projetos'
+      path: '/administracao/projetos'
+      fullPath: '/administracao/projetos'
+      preLoaderRoute: typeof AdministracaoProjetosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/administracao/seguranca': {
       id: '/administracao/seguranca'
       path: '/administracao/seguranca'
@@ -1137,6 +1157,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministracaoIntegracoesRoute: AdministracaoIntegracoesRoute,
   AdministracaoNotificacoesRoute: AdministracaoNotificacoesRoute,
   AdministracaoPersonalizacaoRoute: AdministracaoPersonalizacaoRoute,
+  AdministracaoProjetosRoute: AdministracaoProjetosRoute,
   AdministracaoSegurancaRoute: AdministracaoSegurancaRoute,
   AdministracaoSistemasRoute: AdministracaoSistemasRoute,
   AdministracaoUsuariosRoute: AdministracaoUsuariosRoute,

@@ -10,6 +10,7 @@ export type SecaoAdministracao =
   | "departamentos"
   | "sistemas"
   | "calendario"
+  | "projetos"
   | "fornecedores"
   | "notificacoes"
   | "integracoes"
@@ -35,6 +36,10 @@ export const SECOES_ADMINISTRACAO: Record<
   calendario: {
     titulo: "Calendário",
     subtitulo: "Localidades e feriados usados nos prazos e cronogramas",
+  },
+  projetos: {
+    titulo: "Projetos",
+    subtitulo: "Regras dos projetos da empresa, como o acompanhamento semanal de status",
   },
   fornecedores: {
     titulo: "Fornecedores",

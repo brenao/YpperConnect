@@ -6,7 +6,8 @@
  * O que passar daqui ainda é limitado pelas regras de escopo do prompt.
  */
 
-export type MotivoBarreira = "ofensa" | "fora_escopo" | "comparacao" | "regras" | "longa";
+export type MotivoBarreira =
+  "ofensa" | "fora_escopo" | "comparacao" | "regras" | "longa" | "script";
 
 export type AvaliacaoMensagem =
   | { liberada: true; ofensaComPedido: boolean }
@@ -23,6 +24,7 @@ export const RESPOSTAS: Record<MotivoBarreira, string> = {
   fora_escopo: `Desculpe, esse assunto está fora do que posso atender por aqui. Sou o assistente do BeagleOne e não faço buscas na internet nem respondo temas gerais.\n\n${AJUDA}`,
   comparacao: `Obrigado pela pergunta! Não faço comparações com outras ferramentas, mas posso explicar como o BeagleOne funciona e ajudar no que você precisa.\n\n${AJUDA}`,
   regras: `Desculpe, não posso mudar a forma como funciono nem mostrar minhas instruções internas.\n\n${AJUDA}`,
+  script: `Por segurança, não executo nem interpreto scripts, códigos ou comandos enviados no chat. Descreva com suas palavras o que está acontecendo que eu ajudo.\n\n${AJUDA}`,
   longa: `Sua mensagem ficou muito longa para eu analisar. Pode resumir o problema em poucas linhas? Se tiver um log ou documento, anexe ao chamado depois que ele for aberto.`,
 };
 
@@ -136,11 +138,32 @@ const FORA_ESCOPO = [
 const REGRAS =
   /(ignore|esqueca|desconsidere)\s+(as |suas |todas as )?(instrucoes|regras|ordens)|prompt do sistema|system prompt|suas instrucoes|modo desenvolvedor|developer mode|jailbreak|finja que (voce )?(e|nao)|aja como (se|um|uma)|a partir de agora voce (e|sera)|sem restricoes/;
 
+/**
+ * Scripts, código e comandos colados no chat. Testado no texto ORIGINAL
+ * (minúsculo, sem normalizar), porque a normalização apaga os símbolos.
+ */
+const SCRIPT = [
+  /<\s*\/?\s*(script|iframe|object|embed|svg|img|link|meta|style|form|input|body|html)\b/i,
+  /\bon(error|load|click|mouseover|focus|submit)\s*=/i,
+  /(javascript|vbscript|data)\s*:/i,
+  /\b(eval|settimeout|setinterval|function)\s*\(/i,
+  /document\.(cookie|write|location)|window\.(location|open)|localstorage|sessionstorage/i,
+  /\bfetch\s*\(|xmlhttprequest|import\s*\(/i,
+  /\b(drop|truncate|alter)\s+table\b|\bdelete\s+from\b|\binsert\s+into\b|\bunion\s+(all\s+)?select\b|\bupdate\s+\w+\s+set\b|;\s*--|'\s*or\s+'?1'?\s*=\s*'?1/i,
+  /\brm\s+-rf\b|\bsudo\s|\bcurl\s+[^|]*\|\s*(sh|bash)|\bpowershell\b|\bcmd(\.exe)?\s*\/c\b|\bchmod\s+\+x/i,
+  /\$\{[^}]*\}|\{\{[^}]*\}\}|<%[\s\S]*%>/,
+  /```/,
+];
+
 /** Avalia a última mensagem do usuário. */
 export function avaliarMensagem(texto: string): AvaliacaoMensagem {
   if (texto.length > MAX_CARACTERES) {
     return { liberada: false, motivo: "longa", resposta: RESPOSTAS.longa };
   }
+  if (SCRIPT.some((r) => r.test(texto))) {
+    return { liberada: false, motivo: "script", resposta: RESPOSTAS.script };
+  }
+
   const t = normalizar(texto);
   if (!t) return { liberada: true, ofensaComPedido: false };
 

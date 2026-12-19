@@ -75,6 +75,7 @@ export function PainelRiscos({
   atualizando,
   onSalvar,
   onEditar,
+  abrirNovo,
 }: {
   projetoId: string;
   riscos: Risco[];
@@ -83,6 +84,8 @@ export function PainelRiscos({
   atualizando: boolean;
   onSalvar: (v: RiscoInput) => void;
   onEditar: (v: RiscoUpdateInput) => void;
+  /** Muda de valor para abrir o diálogo de novo registro (ex.: botão do Instrutor). */
+  abrirNovo?: number;
 }) {
   const abertos = riscos.filter((r) => r.status !== "mitigado");
 
@@ -100,6 +103,7 @@ export function PainelRiscos({
         {editavel ? (
           <RiscoDialog
             projetoId={projetoId}
+            abrirSinal={abrirNovo}
             onSalvar={onSalvar}
             onEditar={onEditar}
             salvando={salvando}
@@ -169,6 +173,7 @@ export function PainelAtencoes({
   onEditar,
   onResolver,
   onReabrir,
+  abrirNovo,
 }: {
   projetoId: string;
   atencoes: Atencao[];
@@ -181,6 +186,8 @@ export function PainelAtencoes({
   onEditar: (v: AtencaoUpdateInput) => void;
   onResolver: (id: string) => void;
   onReabrir: (id: string) => void;
+  /** Muda de valor para abrir o diálogo de novo registro (ex.: botão do Instrutor). */
+  abrirNovo?: number;
 }) {
   const abertas = atencoes.filter((a) => a.status === "aberto");
 
@@ -196,6 +203,7 @@ export function PainelAtencoes({
         {editavel ? (
           <AtencaoDialog
             projetoId={projetoId}
+            abrirSinal={abrirNovo}
             onSalvar={onSalvar}
             onEditar={onEditar}
             salvando={salvando}
@@ -317,6 +325,7 @@ export function PainelAtualizacoes({
   onVerTodas,
   onSalvar,
   onEditar,
+  abrirNovo,
 }: {
   projetoId: string;
   atualizacoes: Atualizacao[];
@@ -332,6 +341,8 @@ export function PainelAtualizacoes({
   onVerTodas: () => void;
   onSalvar: (v: AtualizacaoInput) => void;
   onEditar: (v: AtualizacaoUpdateInput) => void;
+  /** Muda de valor para abrir o diálogo de novo registro (ex.: botão do Instrutor). */
+  abrirNovo?: number;
 }) {
   const atrasada = diasSemAtualizar === null || diasSemAtualizar > 7;
 
@@ -367,6 +378,7 @@ export function PainelAtualizacoes({
         {editavel ? (
           <AtualizacaoDialog
             projetoId={projetoId}
+            abrirSinal={abrirNovo}
             onSalvar={onSalvar}
             onEditar={onEditar}
             salvando={salvando}
@@ -509,14 +521,19 @@ function RiscoDialog({
   onSalvar,
   onEditar,
   salvando,
+  abrirSinal,
 }: {
   projetoId: string;
   risco?: Risco;
   onSalvar: (v: RiscoInput) => void;
   onEditar: (v: RiscoUpdateInput) => void;
   salvando: boolean;
+  abrirSinal?: number | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (abrirSinal) setOpen(true);
+  }, [abrirSinal]);
   const [descricao, setDescricao] = useState("");
   const [probabilidade, setProbabilidade] = useState<"alta" | "media" | "baixa">("media");
   const [impacto, setImpacto] = useState<"alto" | "medio" | "baixo">("medio");
@@ -667,14 +684,19 @@ function AtencaoDialog({
   onSalvar,
   onEditar,
   salvando,
+  abrirSinal,
 }: {
   projetoId: string;
   atencao?: Atencao;
   onSalvar: (v: AtencaoInput) => void;
   onEditar: (v: AtencaoUpdateInput) => void;
   salvando: boolean;
+  abrirSinal?: number | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (abrirSinal) setOpen(true);
+  }, [abrirSinal]);
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
   const [decisao, setDecisao] = useState("");
@@ -775,14 +797,19 @@ function AtualizacaoDialog({
   onSalvar,
   onEditar,
   salvando,
+  abrirSinal,
 }: {
   projetoId: string;
   atualizacao?: Atualizacao;
   onSalvar: (v: AtualizacaoInput) => void;
   onEditar: (v: AtualizacaoUpdateInput) => void;
   salvando: boolean;
+  abrirSinal?: number | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (abrirSinal) setOpen(true);
+  }, [abrirSinal]);
   const [dataRef, setDataRef] = useState(paraInput(new Date()));
   const [descricao, setDescricao] = useState("");
   const [ultimas, setUltimas] = useState("");

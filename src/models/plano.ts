@@ -40,7 +40,14 @@ const ROTAS_POR_MODULO: Record<ModuloComercial, string[]> = {
     "/relatorios",
   ],
   // A Visão diretoria não é de um módulo só: consolida ITSM e Projetos.
-  projetos: ["/projetos", "/backlog", "/paralisados", "/matriz", "/recursos"],
+  projetos: [
+    "/projetos",
+    "/backlog",
+    "/paralisados",
+    "/matriz",
+    "/recursos",
+    "/administracao/projetos",
+  ],
   ia: ["/assistente"],
 };
 

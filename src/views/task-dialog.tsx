@@ -99,6 +99,7 @@ export function TaskDialog({
   trigger,
   open,
   onOpenChange,
+  novoMarco,
 }: {
   projetoId: string;
   tarefa?: Tarefa | undefined;
@@ -109,6 +110,8 @@ export function TaskDialog({
   trigger?: ReactNode | undefined;
   open?: boolean | undefined;
   onOpenChange?: ((v: boolean) => void) | undefined;
+  /** Tarefa nova já marcada como marco (atalho do Instrutor). */
+  novoMarco?: boolean | undefined;
 }) {
   const qc = useQueryClient();
   const [interno, setInterno] = useState(false);
@@ -167,9 +170,9 @@ export function TaskDialog({
             responsaveis: responsaveisAtuais ?? [],
             predecessoras: predecessorasAtuais ?? [],
           }
-        : vazio(),
+        : { ...vazio(), marco: novoMarco === true },
     );
-  }, [aberto, tarefa, responsaveisAtuais, predecessorasAtuais]);
+  }, [aberto, tarefa, responsaveisAtuais, predecessorasAtuais, novoMarco]);
 
   function sucesso(msg: string) {
     qc.invalidateQueries({ queryKey: ["projeto", projetoId] });

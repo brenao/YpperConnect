@@ -42,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { diretoriaFn, portfolioFn } from "@/services/indicadores.functions";
+import { useConfiguracaoProjetos } from "@/views/use-configuracao-projetos";
 import { sessaoFn } from "@/services/sessao.functions";
 import { cn } from "@/lib/utils";
 import { SEMAFORO_CLASSE, semaforoIndice, valorAgregado } from "@/services/projeto-metricas";
@@ -183,6 +184,7 @@ const ORDEM_STATUS: ProjectStatus[] = [
 function Diretoria() {
   // Mostra só o que a empresa contratou: ITSM, Projetos ou os dois.
   const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
+  const { acompanhamento } = useConfiguracaoProjetos();
   const modulos = sessao.data?.plano?.modulos ?? [];
   const temItsm = modulos.length === 0 || modulos.includes("itsm");
   const temProjetos = modulos.length === 0 || modulos.includes("projetos");
@@ -575,7 +577,9 @@ function Diretoria() {
                           <th className="w-24 border-l border-border py-2 pl-3 font-medium">
                             Atrasados
                           </th>
-                          <th className="w-32 py-2 font-medium">Sem Atualização Recente</th>
+                          {acompanhamento ? (
+                            <th className="w-32 py-2 font-medium">Sem Atualização Recente</th>
+                          ) : null}
                         </tr>
                       </thead>
                       <tbody>
@@ -607,14 +611,18 @@ function Diretoria() {
                             >
                               {g.atrasados}
                             </td>
-                            <td
-                              className={cn(
-                                "py-2 font-mono",
-                                g.semAcompanhamento > 0 ? "text-warning" : "text-muted-foreground",
-                              )}
-                            >
-                              {g.semAcompanhamento}
-                            </td>
+                            {acompanhamento ? (
+                              <td
+                                className={cn(
+                                  "py-2 font-mono",
+                                  g.semAcompanhamento > 0
+                                    ? "text-warning"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {g.semAcompanhamento}
+                              </td>
+                            ) : null}
                           </tr>
                         ))}
                       </tbody>
@@ -716,7 +724,9 @@ function Diretoria() {
                         >
                           CPI
                         </th>
-                        <th className="w-36 px-4 py-2 font-medium">Acompanhamento</th>
+                        {acompanhamento ? (
+                          <th className="w-36 px-4 py-2 font-medium">Acompanhamento</th>
+                        ) : null}
                       </tr>
                     </thead>
                     <tbody>
@@ -799,19 +809,23 @@ function Diretoria() {
                                 </>
                               );
                             })()}
-                            <td className="px-4 py-2 text-xs">
-                              {p.diasSemAtualizar === null ? (
-                                <span className="text-destructive">nunca atualizado</span>
-                              ) : p.diasSemAtualizar > 14 ? (
-                                <span className="text-destructive">{p.diasSemAtualizar} dias</span>
-                              ) : p.diasSemAtualizar > 7 ? (
-                                <span className="text-warning">{p.diasSemAtualizar} dias</span>
-                              ) : (
-                                <span className="text-muted-foreground">
-                                  {p.diasSemAtualizar} dias
-                                </span>
-                              )}
-                            </td>
+                            {acompanhamento ? (
+                              <td className="px-4 py-2 text-xs">
+                                {p.diasSemAtualizar === null ? (
+                                  <span className="text-destructive">nunca atualizado</span>
+                                ) : p.diasSemAtualizar > 14 ? (
+                                  <span className="text-destructive">
+                                    {p.diasSemAtualizar} dias
+                                  </span>
+                                ) : p.diasSemAtualizar > 7 ? (
+                                  <span className="text-warning">{p.diasSemAtualizar} dias</span>
+                                ) : (
+                                  <span className="text-muted-foreground">
+                                    {p.diasSemAtualizar} dias
+                                  </span>
+                                )}
+                              </td>
+                            ) : null}
                           </tr>
                         );
                       })}

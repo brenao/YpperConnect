@@ -12,7 +12,38 @@ import { GraduationCap, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { evaluateProjectPlan, type CoachResult } from "@/services/ai-project-coach.functions";
+import {
+  evaluateProjectPlan,
+  type AcaoCoach,
+  type CoachResult,
+} from "@/services/ai-project-coach.functions";
+
+/** Botão que a tela do projeto oferece para uma ação do Instrutor. */
+export interface AcaoDisponivel {
+  rotulo: string;
+  executar: () => void;
+}
+
+/**
+ * Se a IA não indicou a ação, deduz pelo título. A IA às vezes devolve
+ * "nenhuma" para algo que tem botão óbvio, como "Nenhum risco cadastrado".
+ */
+function acaoDe(p: CoachResult["problemas"][number]): AcaoCoach {
+  if (p.acao && p.acao !== "nenhuma") return p.acao;
+  const t = `${p.titulo} ${p.recomendacao}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (/risco/.test(t)) return "criar_risco";
+  if (/baseline|linha de base/.test(t)) return "salvar_baseline";
+  if (/marco/.test(t)) return "criar_marco";
+  if (/responsave/.test(t)) return "definir_responsaveis";
+  if (/predecess|sequenc|dependenc/.test(t)) return "definir_predecessoras";
+  if (/atualiza|status|acompanhamento/.test(t)) return "registrar_acompanhamento";
+  if (/decisao|pendencia|ponto de atencao/.test(t)) return "registrar_atencao";
+  if (/tarefa|decompo|detalh|wbs|eap/.test(t)) return "criar_tarefa";
+  return "nenhuma";
+}
 
 const VEREDITO: Record<CoachResult["veredito"], { rotulo: string; classe: string }> = {
   bom: { rotulo: "Planejamento consistente", classe: "text-success" },
@@ -26,7 +57,17 @@ const SEVERIDADE: Record<string, string> = {
   baixa: "border-border text-muted-foreground",
 };
 
-export function ProjectCoach({ resumo }: { resumo: string }) {
+export function ProjectCoach({
+  resumo,
+  acoes = {},
+  ocultar = [],
+}: {
+  resumo: string;
+  /** Ações que o usuário pode executar nesta tela (respeita permissões). */
+  acoes?: Partial<Record<AcaoCoach, AcaoDisponivel>>;
+  /** Ações desligadas pela empresa: o problema correspondente nem aparece. */
+  ocultar?: AcaoCoach[];
+}) {
   const [resultado, setResultado] = useState<CoachResult | null>(null);
 
   const avaliar = useMutation({
@@ -96,26 +137,41 @@ export function ProjectCoach({ resumo }: { resumo: string }) {
             </div>
           ) : null}
 
-          {resultado.problemas.length > 0 ? (
+          {resultado.problemas.filter((p) => !ocultar.includes(acaoDe(p))).length > 0 ? (
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 O que corrigir
               </p>
               <ul className="mt-1.5 space-y-2">
-                {resultado.problemas.map((p, i) => (
-                  <li key={i} className="rounded-lg border border-border p-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className={cn("text-[10px]", SEVERIDADE[p.severidade] ?? "")}
-                      >
-                        {p.severidade}
-                      </Badge>
-                      <span className="text-sm font-medium">{p.titulo}</span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{p.recomendacao}</p>
-                  </li>
-                ))}
+                {resultado.problemas
+                  .filter((p) => !ocultar.includes(acaoDe(p)))
+                  .map((p, i) => {
+                    const acao = acoes[acaoDe(p)];
+                    return (
+                      <li key={i} className="rounded-lg border border-border p-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className={cn("text-[10px]", SEVERIDADE[p.severidade] ?? "")}
+                          >
+                            {p.severidade}
+                          </Badge>
+                          <span className="text-sm font-medium">{p.titulo}</span>
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">{p.recomendacao}</p>
+                        {acao ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2 h-7 text-xs"
+                            onClick={acao.executar}
+                          >
+                            {acao.rotulo}
+                          </Button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
               </ul>
             </div>
           ) : null}

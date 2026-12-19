@@ -19,7 +19,8 @@ function trecho(texto: string): ReactNode[] {
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(parte);
     if (link) {
       const [, rotulo, destino] = link;
-      return destino?.startsWith("/") && !destino.startsWith("//") ? (
+      // Só caminhos internos simples: nada de "//host", "/\\host" ou esquemas.
+      return destino && /^\/(?![/\\])[\w\-./?=&%]*$/.test(destino) ? (
         <a key={i} href={destino} className="font-medium text-primary hover:underline">
           {rotulo}
         </a>

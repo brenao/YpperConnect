@@ -7,6 +7,20 @@ const Input = z.object({
   resumo: z.string().min(20).max(12000),
 });
 
+/** Ação que a tela oferece para corrigir o problema (botão no Instrutor). */
+export const ACOES_COACH = [
+  "criar_tarefa",
+  "definir_responsaveis",
+  "definir_predecessoras",
+  "criar_marco",
+  "salvar_baseline",
+  "criar_risco",
+  "registrar_atencao",
+  "registrar_acompanhamento",
+  "nenhuma",
+] as const;
+export type AcaoCoach = (typeof ACOES_COACH)[number];
+
 const CoachSchema = z.object({
   nota: z.number(),
   veredito: z.enum(["bom", "regular", "ruim"]),
@@ -17,6 +31,7 @@ const CoachSchema = z.object({
       titulo: z.string(),
       severidade: z.enum(["alta", "media", "baixa"]),
       recomendacao: z.string(),
+      acao: z.enum(ACOES_COACH),
     }),
   ),
 });
@@ -43,6 +58,8 @@ Regras de resposta:
 - "veredito": bom (>=75), regular (50-74), ruim (<50).
 - "resumo" com até 300 caracteres.
 - até 4 pontos fortes e até 6 problemas, cada um com recomendação prática e acionável.
+- "acao" de cada problema, a que melhor resolve: criar_tarefa (detalhar ou decompor o cronograma), definir_responsaveis, definir_predecessoras, criar_marco, salvar_baseline, criar_risco, registrar_atencao (decisão pendente), registrar_acompanhamento (atualização de status) ou nenhuma.
+- Se os dados disserem que a empresa não usa atualizações de status, não aponte problema sobre isso.
 - Escreva em português do Brasil, direto e sem rodeios.
 
 Dados do projeto:

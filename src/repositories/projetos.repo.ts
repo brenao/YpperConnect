@@ -3338,6 +3338,8 @@ export async function projetosSemAtualizacao(
             CURRENT_DATE - COALESCE(a.ultima, p.criado_em::date) AS dias_sem_atualizar,
             CASE WHEN n.enviados > 0 THEN 1 ELSE 0 END AS avisado_hoje
        FROM projetos p
+       -- Empresa que desligou o acompanhamento semanal não recebe lembrete.
+       JOIN tenants t ON t.id = p.tenant_id AND t.acompanhamento_projetos
        LEFT JOIN usuarios u ON u.id = p.gerente_id
        LEFT JOIN (SELECT projeto_id, MAX(data_ref) AS ultima
                     FROM projeto_atualizacoes GROUP BY projeto_id) a

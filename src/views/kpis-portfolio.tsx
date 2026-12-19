@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useConfiguracaoProjetos } from "@/views/use-configuracao-projetos";
 import {
   AlertTriangle,
   CalendarClock,
@@ -140,7 +141,18 @@ interface Props {
   className?: string | undefined;
 }
 
-export function KpisPortfolio({ cards, valores, ativo, onAlternar, className }: Props) {
+export function KpisPortfolio({
+  cards: cardsPedidos,
+  valores,
+  ativo,
+  onAlternar,
+  className,
+}: Props) {
+  // Empresa sem acompanhamento semanal: o card "Sem notícia" não faz sentido.
+  const { acompanhamento } = useConfiguracaoProjetos();
+  const cards = acompanhamento
+    ? cardsPedidos
+    : cardsPedidos.filter((c) => c !== "semAcompanhamento");
   // A consulta continua existindo para o detalhe da segunda linha — o
   // investimento parado na fila, os dias do mais antigo — que não sai
   // da lista de projetos.
@@ -172,7 +184,7 @@ export function KpisPortfolio({ cards, valores, ativo, onAlternar, className }: 
     if (chave === "priorizados" && r.priorizados > 0) {
       const partes = [
         r.prazoEstourado > 0 ? `${r.prazoEstourado} atrasado(s)` : null,
-        r.semAcompanhamento > 0 ? `${r.semAcompanhamento} sem notícia` : null,
+        acompanhamento && r.semAcompanhamento > 0 ? `${r.semAcompanhamento} sem notícia` : null,
       ].filter(Boolean);
       return partes.length > 0 ? partes.join(" · ") : "todos em dia";
     }
