@@ -371,7 +371,7 @@ export const APP_MODULES: AppModule[] = [
   },
   {
     key: "/matriz",
-    label: "Matriz de priorização",
+    label: "Matriz de priorização de projetos",
     descricao: "Valor contra esforço, cruzando as três listas num plano só.",
     grupo: "Projetos",
   },

@@ -158,7 +158,7 @@ export const NOME_RECURSO_PRO: Record<string, string> = {
   "/governanca": "Governança ITIL",
   "/relatorios": "Relatórios ITIL",
   "/backlog": "Backlog de projetos",
-  "/matriz": "Matriz de priorização",
+  "/matriz": "Matriz de priorização de projetos",
   "/recursos": "Recursos e capacidade",
   "/diretoria": "Visão diretoria",
   "/administracao/integracoes": "API e webhooks",

@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/matriz")({
   head: () => ({
     meta: [
-      { title: "Matriz de priorização · BeagleOne" },
+      { title: "Matriz de priorização de projetos · BeagleOne" },
       {
         name: "description",
         content:
@@ -106,7 +106,7 @@ function MatrizPriorizacao() {
 
   return (
     <AppShell
-      title="Matriz de priorização"
+      title="Matriz de priorização de projetos"
       subtitle="Valor contra esforço: a fila, o que está andando e o que parou, no mesmo plano."
     >
       <div className="space-y-4">

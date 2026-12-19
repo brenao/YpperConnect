@@ -99,21 +99,22 @@ const navItsm: ItemMenu[] = [
   { to: "/ativos", label: "Ativos", icon: HardDrive },
   { to: "/governanca", label: "Governança ITIL", icon: ShieldCheck },
   { to: "/relatorios", label: "Relatórios", icon: BarChart3 },
-  { to: "/assistente", label: "Assistente IA", icon: Sparkles },
 ];
 
 const navProjetos: ItemMenu[] = [
+  { to: "/matriz", label: "Matriz de priorização de projetos", icon: Grid2x2 },
   { to: "/projetos", label: "Em andamento", icon: GanttChartSquare },
   { to: "/backlog", label: "Backlog", icon: Inbox },
   { to: "/paralisados", label: "Paralisados", icon: PauseCircle },
-  { to: "/matriz", label: "Matriz de priorização", icon: Grid2x2 },
   { to: "/recursos", label: "Recursos e capacidade", icon: Users },
 ];
 
 /** Fora dos grupos: consolida ITSM e Projetos. */
 const itemDiretoria: ItemMenu = { to: "/diretoria", label: "Visão diretoria", icon: PieChart };
+/** Fora dos grupos: atende ITSM e Projetos. */
+const itemAssistente: ItemMenu = { to: "/assistente", label: "Assistente IA", icon: Sparkles };
 
-const nav: ItemMenu[] = [itemDiretoria, ...navItsm, ...navProjetos];
+const nav: ItemMenu[] = [itemDiretoria, itemAssistente, ...navItsm, ...navProjetos];
 
 /**
  * Administração em grupo, com uma página por assunto.
@@ -224,7 +225,13 @@ function GrupoMenu({
   const dentro = itens.some((i) => itemAtivo(i.to, pathname));
   const [aberto, setAberto] = useState(abertoPadrao);
   useEffect(() => setAberto(lerAberto(chave, abertoPadrao)), [chave, abertoPadrao]);
-  const expandido = aberto || dentro;
+  // Ao ENTRAR numa página do grupo ele abre, para a pessoa ver onde está.
+  // Depois disso quem manda é o clique: dá para recolher mesmo estando
+  // dentro dele (antes o grupo ficava preso aberto).
+  useEffect(() => {
+    if (dentro) setAberto(true);
+  }, [dentro]);
+  const expandido = aberto;
 
   function alternar() {
     const novo = !expandido;
@@ -260,15 +267,16 @@ function GrupoMenu({
           {itens.map((item) => {
             const ativo = itemAtivo(item.to, pathname);
             const classe = cn(
-              "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
+              "flex items-start gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors",
               ativo
                 ? "bg-sidebar-accent text-sidebar-primary"
                 : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
             );
             const conteudo = (
               <>
-                <item.icon className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <item.icon className="mt-0.5 size-4 shrink-0" />
+                {/* Nome comprido quebra a linha em vez de sumir em reticências. */}
+                <span className="min-w-0 flex-1 break-words leading-snug">{item.label}</span>
                 {item.pro ? (
                   <span
                     title="Disponível no plano Pro"
@@ -526,32 +534,41 @@ export function AppShell({
         {/* O menu rola quando não cabe na tela (notebook, muitos módulos):
             sem isso, os últimos itens da Administração e da Plataforma
             ficavam cortados, sem como chegar até eles. */}
+        {/* Itens que servem aos dois módulos ficam fixos acima da lista:
+            fora da área que rola, nunca saem de vista quando o menu desce
+            até a página atual. */}
+        <div className="mb-1 flex flex-col gap-1">
+          {[itemDiretoria, itemAssistente]
+            .filter((item) => visibleNav.some((v) => v.to === item.to))
+            .map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  pathname.startsWith(item.to)
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                )}
+              >
+                <item.icon className="size-4 shrink-0" />
+                <span className="flex-1 break-words leading-snug">{item.label}</span>
+                {semPro && rotaExigePro(item.to) ? (
+                  <span
+                    title="Disponível no plano Pro"
+                    className="rounded border border-primary/40 px-1 text-[10px] font-semibold uppercase leading-4 text-primary"
+                  >
+                    Pro
+                  </span>
+                ) : null}
+              </Link>
+            ))}
+        </div>
+
         <nav
           ref={navRef}
           className="-mr-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-2 [scrollbar-width:thin]"
         >
-          {visibleNav.some((v) => v.to === "/diretoria") ? (
-            <Link
-              to="/diretoria"
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                pathname.startsWith("/diretoria")
-                  ? "bg-sidebar-accent text-sidebar-primary"
-                  : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-              )}
-            >
-              <PieChart className="size-4" />
-              <span className="flex-1">Visão diretoria</span>
-              {semPro ? (
-                <span
-                  title="Disponível no plano Pro"
-                  className="rounded border border-primary/40 px-1 text-[10px] font-semibold uppercase leading-4 text-primary"
-                >
-                  Pro
-                </span>
-              ) : null}
-            </Link>
-          ) : null}
           {grupoItsm.length > 0 ? (
             <GrupoMenu
               chave="itsm"
