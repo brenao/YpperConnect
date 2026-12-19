@@ -455,6 +455,8 @@ export function AppShell({
   const permissoes = useQuery({
     queryKey: ["minhas-permissoes"],
     queryFn: () => minhasPermissoesFn(),
+    // Perfil muda raramente: sem refazer a consulta a cada troca de tela.
+    staleTime: 5 * 60_000,
   });
 
   /**
@@ -472,17 +474,17 @@ export function AppShell({
     queryFn: () => resumoPortfolioFn(),
   });
 
-  // Enquanto carrega, mostra o menu inteiro: esconder e depois revelar
-  // produz um piscar desagradável a cada navegação.
-  const modulos = permissoes.data?.modulos;
-  const permitidos = modulos ? nav.filter((item) => modulos.includes(item.to)) : nav;
+  // Enquanto as permissões carregam (só na primeira tela: depois ficam em
+  // cache), nenhum item com permissão aparece. Antes o menu inteiro
+  // aparecia e itens sem permissão, como a Visão diretoria, sumiam um
+  // segundo depois.
+  const modulos = permissoes.data?.modulos ?? [];
+  const permitidos = nav.filter((item) => modulos.includes(item.to));
   // Operadores da plataforma (equipe Ypper Tech) veem o cadastro de empresas.
   const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
   const operador = sessao.data?.adminPlataforma === true;
 
-  const adminPermitidos = modulos
-    ? navAdministracao.filter((item) => modulos.includes(item.modulo))
-    : navAdministracao;
+  const adminPermitidos = navAdministracao.filter((item) => modulos.includes(item.modulo));
 
   // Com portal externo, a Visão geral sai: ela é o painel de chamados, e
   // a raiz virou apenas desvio para a tela de projetos.

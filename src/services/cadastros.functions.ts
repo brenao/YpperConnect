@@ -469,7 +469,10 @@ export const testarSmtpFn = createServerFn({ method: "POST" }).handler(async () 
  * momento; não protege o administrador que caiu num perfil já existente
  * sem a chave, nem o que está sem perfil nenhum.
  */
-const MODULOS_SEMPRE_DO_ADMIN = ["/administracao", "/permissoes"];
+// A Visão diretoria entra para o administrador: os dados dela já são
+// liberados a ele (ctx.admin), e o item sumia do menu quando o perfil
+// não tinha a tela marcada.
+const MODULOS_SEMPRE_DO_ADMIN = ["/administracao", "/permissoes", "/diretoria"];
 
 /**
  * Módulos e funcionalidades do perfil do usuário atual.

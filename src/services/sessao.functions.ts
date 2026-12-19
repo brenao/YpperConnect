@@ -21,7 +21,10 @@ async function souAfiliado(): Promise<boolean> {
 }
 
 /** Como no legado (minhasPermissoesFn): o admin sempre vê estas telas. */
-const MODULOS_SEMPRE_DO_ADMIN = ["/administracao", "/permissoes"];
+// A Visão diretoria entra para o administrador: os dados dela já são
+// liberados a ele (ctx.admin), e o item sumia do menu quando o perfil
+// não tinha a tela marcada.
+const MODULOS_SEMPRE_DO_ADMIN = ["/administracao", "/permissoes", "/diretoria"];
 
 /**
  * Resumo da sessão para a interface. Formato único (campos nulos em vez
