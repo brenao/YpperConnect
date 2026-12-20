@@ -88,8 +88,12 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
       toast.success(`Plano alterado para ${r.planoNome}`, {
         description: r.semGateway
           ? "Cobrança não configurada neste ambiente."
-          : `A próxima cobrança, de ${reais(r.valorCicloCentavos)}, vence em ${dataBr(r.proximaCobranca)} e chega por e-mail.`,
+          : `A próxima cobrança, de ${reais(r.valorCicloCentavos)}, vence em ${dataBr(r.proximaCobranca)} e chega por e-mail.` +
+            (r.proRataCentavos > 0
+              ? ` Cobrança proporcional de ${reais(r.proRataCentavos)} enviada por e-mail.`
+              : ""),
       });
+      if (r.proRataLink) window.open(r.proRataLink, "_blank", "noopener");
       void qc.invalidateQueries();
     },
     onError: (e: Error) =>
@@ -281,6 +285,12 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
                 {sim.data.descontoPct ? ` · cupom de ${sim.data.descontoPct}% aplicado` : ""} ·
                 próxima cobrança em {dataBr(sim.data.proximaCobranca)}
               </p>
+              {sim.data.proRataCentavos > 0 ? (
+                <p className="mt-1 text-xs text-warning">
+                  Agora: {reais(sim.data.proRataCentavos)} proporcional aos {sim.data.diasRestantes}{" "}
+                  dia(s) que faltam do período já pago.
+                </p>
+              ) : null}
             </div>
           ) : null}
           <Button

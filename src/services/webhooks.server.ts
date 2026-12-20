@@ -290,3 +290,24 @@ export async function reenviarWebhooksPendentes(): Promise<{ reenviadas: number;
   }
   return { reenviadas: lista?.length ?? 0, ok };
 }
+
+/** Envia os webhooks enfileirados pelo banco (ex.: fechamento automático). */
+export async function enviarWebhooksEnfileirados(): Promise<number> {
+  const sb = await admin();
+  const { data } = await sb
+    .from("webhook_pendentes")
+    .select("id, evento, chamado_id")
+    .is("enviado_em", null)
+    .order("criado_em")
+    .limit(500);
+  let total = 0;
+  for (const p of data ?? []) {
+    await dispararWebhookChamado(p.chamado_id as string, p.evento as EventoWebhook);
+    await sb
+      .from("webhook_pendentes")
+      .update({ enviado_em: new Date().toISOString() })
+      .eq("id", p.id);
+    total++;
+  }
+  return total;
+}

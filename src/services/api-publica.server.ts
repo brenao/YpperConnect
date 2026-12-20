@@ -381,6 +381,86 @@ export async function listarAtivosApi(ctx: ContextoApi, url: URL) {
   return { dados: linhas };
 }
 
+// ------------------------------------------------------------ projetos
+
+export async function listarProjetosApi(ctx: ContextoApi, url: URL) {
+  exigirEscopo(ctx, "projetos:ler");
+  const status = url.searchParams.get("status");
+  const { consultar } = await import("@/integrations/postgres/client.server");
+  const linhas = await comoChave(ctx, () =>
+    consultar(
+      `SELECT p.id, p.nome, p.objetivo, p.status, p.inicio, p.fim, p.area_demandante,
+              g.nome AS gerente, sp.nome AS sponsor,
+              (SELECT count(*) FROM projeto_tarefas t
+                WHERE t.projeto_id = p.id AND t.ativo AND NOT EXISTS
+                  (SELECT 1 FROM projeto_tarefas f WHERE f.pai_id = t.id AND f.ativo))::int AS tarefas,
+              (SELECT count(*) FROM projeto_tarefas t
+                WHERE t.projeto_id = p.id AND t.ativo AND t.progresso >= 100 AND NOT EXISTS
+                  (SELECT 1 FROM projeto_tarefas f WHERE f.pai_id = t.id AND f.ativo))::int AS tarefas_concluidas,
+              p.criado_em, p.atualizado_em
+         FROM projetos p
+         LEFT JOIN usuarios g ON g.id = p.gerente_id
+         LEFT JOIN usuarios sp ON sp.id = p.sponsor_id
+        WHERE p.tenant_id = CAST(:tenant AS uuid) AND p.excluido_em IS NULL
+          AND (CAST(:status AS text) IS NULL OR p.status = CAST(:status AS text))
+        ORDER BY p.inicio DESC
+        LIMIT 1000`,
+      { tenant: ctx.tenantId, status: status ?? null },
+    ),
+  );
+  return { dados: linhas };
+}
+
+export async function tarefasProjetoApi(ctx: ContextoApi, projetoId: string) {
+  exigirEscopo(ctx, "projetos:ler");
+  if (!UUID.test(projetoId)) throw new ErroApi(400, "id_invalido", "Informe o id do projeto.");
+  const { consultar, consultarUm } = await import("@/integrations/postgres/client.server");
+  return comoChave(ctx, async () => {
+    const p = await consultarUm(
+      `SELECT id FROM projetos WHERE tenant_id = CAST(:tenant AS uuid) AND id = CAST(:id AS uuid)
+          AND excluido_em IS NULL`,
+      { tenant: ctx.tenantId, id: projetoId },
+    );
+    if (!p) throw new ErroApi(404, "nao_encontrado", "Projeto não encontrado.");
+    const tarefas = await consultar(
+      `SELECT t.id, t.pai_id, t.nome, t.inicio, t.fim, t.progresso, t.marco, t.duracao,
+              t.duracao_unidade, t.quadro, t.ordem, t.concluido_em,
+              coalesce((SELECT array_agg(r.nome ORDER BY r.nome) FROM tarefa_responsaveis tr
+                         JOIN recursos r ON r.id = tr.recurso_id
+                        WHERE tr.tarefa_id = t.id), '{}') AS responsaveis
+         FROM projeto_tarefas t
+        WHERE t.tenant_id = CAST(:tenant AS uuid) AND t.projeto_id = CAST(:id AS uuid) AND t.ativo
+        ORDER BY t.ordem`,
+      { tenant: ctx.tenantId, id: projetoId },
+    );
+    return { dados: tarefas };
+  });
+}
+
+// ------------------------------------------------------------ mudanças
+
+export async function listarMudancasApi(ctx: ContextoApi, url: URL) {
+  exigirEscopo(ctx, "mudancas:ler");
+  const status = url.searchParams.get("status");
+  const { consultar } = await import("@/integrations/postgres/client.server");
+  const linhas = await comoChave(ctx, () =>
+    consultar(
+      `SELECT m.id, m.codigo, m.titulo, m.tipo, m.risco, m.impacto, m.status, m.resultado,
+              m.inicio_previsto, m.fim_previsto, m.inicio_real, m.fim_real,
+              s.nome AS solicitante, r.nome AS responsavel, m.criado_em, m.atualizado_em
+         FROM mudancas m
+         LEFT JOIN usuarios s ON s.id = m.solicitante_id
+         LEFT JOIN usuarios r ON r.id = m.responsavel_id
+        WHERE m.tenant_id = CAST(:tenant AS uuid) AND m.excluido_em IS NULL
+          AND (CAST(:status AS text) IS NULL OR m.status = CAST(:status AS text))
+        ORDER BY m.criado_em DESC
+        LIMIT 1000`,
+      { tenant: ctx.tenantId, status: status ?? null },
+    ),
+  );
+  return { dados: linhas };
+}
+
 export const DOCUMENTACAO = {
   versao: "v1",
   autenticacao: "Authorization: Bearer bo_... (Administração › Integrações)",
@@ -408,5 +488,10 @@ export const DOCUMENTACAO = {
       corpo: "texto",
     },
     { metodo: "GET", caminho: "/api/v1/ativos", escopo: "ativos:ler", parametros: "tipo, status" },
+    { metodo: "GET", caminho: "/api/v1/projetos", escopo: "projetos:ler", parametros: "status" },
+    { metodo: "GET", caminho: "/api/v1/projetos/{id}/tarefas", escopo: "projetos:ler" },
+    { metodo: "GET", caminho: "/api/v1/mudancas", escopo: "mudancas:ler", parametros: "status" },
   ],
+  webhooks:
+    "chamado.criado, chamado.atualizado, chamado.resolvido, chamado.fechado, mudanca.aprovada, mudanca.rejeitada",
 };

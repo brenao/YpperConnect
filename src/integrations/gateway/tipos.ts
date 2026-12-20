@@ -62,6 +62,15 @@ export interface GatewayPagamento {
     d: { valorCentavos: number; split: SplitGateway | null },
   ): Promise<void>;
   cancelarAssinatura(id: string): Promise<void>;
+  /** Cobrança avulsa (ex.: proporcional de um aumento). Devolve id e link de pagamento. */
+  criarCobranca(d: {
+    cliente: string;
+    forma: FormaPagamento;
+    valorCentavos: number;
+    vencimento: string;
+    descricao: string;
+    referencia: string;
+  }): Promise<{ id: string; link: string | null }>;
   /** Troca a forma de pagamento das próximas cobranças (e das pendentes). */
   alterarFormaPagamento(id: string, forma: FormaPagamento): Promise<void>;
   /** A requisição veio mesmo do gateway? */

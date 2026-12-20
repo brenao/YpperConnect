@@ -264,3 +264,21 @@ export const marcarApresentacaoFn = createServerFn({ method: "POST" }).handler(a
   if (error) throw new Error(error.message);
   return { ok: true };
 });
+
+export const gerarCodigosRecuperacaoFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { gerarCodigosRecuperacao } = await servidor();
+  return gerarCodigosRecuperacao();
+});
+
+export const codigosRecuperacaoRestantesFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { codigosRecuperacaoRestantes } = await servidor();
+  return codigosRecuperacaoRestantes();
+});
+
+export const usarCodigoRecuperacaoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ codigo: z.string().trim().min(10).max(20) }).parse(d))
+  .handler(async ({ data }) => {
+    const { usarCodigoRecuperacao } = await servidor();
+    await usarCodigoRecuperacao(data.codigo);
+    return { ok: true };
+  });

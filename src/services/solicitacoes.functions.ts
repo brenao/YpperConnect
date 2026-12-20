@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { cnpjValido, somenteDigitos } from "@/lib/documento";
+import { documentoValido, formatarDocumento, somenteDigitos } from "@/lib/documento";
 
 /**
  * Solicitação de acesso (cliente novo) e a fila dela no painel da plataforma.
@@ -21,7 +21,7 @@ const entrada = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido").max(200),
   telefone: z.string().trim().max(30).optional(),
   empresa: z.string().trim().min(2, "Informe o nome da empresa").max(160),
-  cnpj: z.string().transform(somenteDigitos).refine(cnpjValido, "CNPJ inválido"),
+  cnpj: z.string().transform(somenteDigitos).refine(documentoValido, "CNPJ ou CPF inválido"),
   faixa: z.enum(FAIXAS_USUARIOS),
   modulo: z.enum(MODULOS_INTERESSE),
   integracao: z.boolean(),
@@ -101,9 +101,9 @@ async function registrar(d: z.output<typeof entrada>): Promise<void> {
 
   const { provedorEmail } = await import("@/services/notificacoes.server");
   const email = provedorEmail();
-  const cnpjFmt = d.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+  const cnpjFmt = formatarDocumento(d.cnpj);
   const resumo =
-    `Empresa: ${d.empresa}\nCNPJ: ${cnpjFmt}\nUsuários: ${NOME_FAIXA[d.faixa]}\n` +
+    `Empresa: ${d.empresa}\n${d.cnpj.length === 11 ? "CPF" : "CNPJ"}: ${cnpjFmt}\nUsuários: ${NOME_FAIXA[d.faixa]}\n` +
     `Interesse: ${NOME_MODULO[d.modulo]}\n` +
     `Integração com sistema existente: ${d.integracao ? `sim${d.integracaoQual ? ` (${d.integracaoQual})` : ""}` : "não"}\n` +
     `Empresas terceiras abrindo chamados: ${d.terceiros ? `sim${d.terceirosQual ? ` (${d.terceirosQual})` : ""}` : "não"}\n`;

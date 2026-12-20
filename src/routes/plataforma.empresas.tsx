@@ -28,7 +28,7 @@ import { Label } from "@/components/ui/label";
 import { ConfirmarExclusao } from "@/views/confirmar-exclusao";
 import { DialogLink } from "@/views/dialog-link";
 import { sessaoFn } from "@/services/sessao.functions";
-import { cnpjValido, somenteDigitos } from "@/lib/documento";
+import { documentoValido, formatarDocumento, somenteDigitos } from "@/lib/documento";
 import { cn } from "@/lib/utils";
 import {
   criarEmpresaFn,
@@ -52,15 +52,8 @@ export const Route = createFileRoute("/plataforma/empresas")({
 });
 
 /** "Grupo Rosset" -> "grupo-rosset". Sugestão; a pessoa pode editar. */
-/** 00.000.000/0000-00 enquanto digita. */
-function formatarCnpj(valor: string): string {
-  return somenteDigitos(valor)
-    .slice(0, 14)
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/\.(\d{3})(\d)/, ".$1/$2")
-    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
-}
+/** CNPJ ou CPF com máscara enquanto digita. */
+const formatarCnpj = formatarDocumento;
 
 function sugerirSlug(nome: string): string {
   return nome
@@ -119,12 +112,12 @@ function DialogNovaEmpresa({
     onError: erro,
   });
 
-  const cnpjOk = cnpjValido(cnpj);
+  const cnpjOk = documentoValido(cnpj);
 
   function aoEnviar(e: FormEvent) {
     e.preventDefault();
     if (!cnpjOk) {
-      toast.error("CNPJ inválido", { description: "Confira os 14 dígitos." });
+      toast.error("CNPJ ou CPF inválido", { description: "Confira os dígitos." });
       return;
     }
     criar.mutate();
@@ -172,7 +165,7 @@ function DialogNovaEmpresa({
             Uso interno: não aparece para o cliente e não se repete. Minúsculas, números e hífen.
           </p>
           <div className="space-y-1.5">
-            <Label htmlFor="empresa-cnpj">CNPJ</Label>
+            <Label htmlFor="empresa-cnpj">CNPJ ou CPF</Label>
             <Input
               id="empresa-cnpj"
               required
@@ -180,14 +173,14 @@ function DialogNovaEmpresa({
               placeholder="00.000.000/0000-00"
               value={cnpj}
               className="font-mono"
-              aria-invalid={cnpj.length >= 18 && !cnpjOk}
+              aria-invalid={somenteDigitos(cnpj).length >= 11 && !cnpjOk}
               onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
             />
-            {cnpj.length >= 18 && !cnpjOk ? (
-              <p className="text-xs text-destructive">CNPJ inválido. Confira os dígitos.</p>
+            {somenteDigitos(cnpj).length >= 11 && !cnpjOk ? (
+              <p className="text-xs text-destructive">CNPJ ou CPF inválido. Confira os dígitos.</p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Um CNPJ só pode ter uma empresa no BeagleOne.
+                Um CNPJ (ou CPF de consultor) só pode ter uma empresa no BeagleOne.
               </p>
             )}
           </div>
@@ -269,12 +262,12 @@ function DialogEditarEmpresa({
     onError: erro,
   });
 
-  const cnpjOk = cnpjValido(cnpj);
+  const cnpjOk = documentoValido(cnpj);
 
   function aoEnviar(e: FormEvent) {
     e.preventDefault();
     if (!cnpjOk) {
-      toast.error("CNPJ inválido", { description: "Confira os 14 dígitos." });
+      toast.error("CNPJ ou CPF inválido", { description: "Confira os dígitos." });
       return;
     }
     salvar.mutate();
@@ -318,7 +311,7 @@ function DialogEditarEmpresa({
           </p>
 
           <div className="space-y-1.5">
-            <Label htmlFor="editar-cnpj">CNPJ</Label>
+            <Label htmlFor="editar-cnpj">CNPJ ou CPF</Label>
             <Input
               id="editar-cnpj"
               required
@@ -326,11 +319,11 @@ function DialogEditarEmpresa({
               placeholder="00.000.000/0000-00"
               value={cnpj}
               className="font-mono"
-              aria-invalid={cnpj.length >= 18 && !cnpjOk}
+              aria-invalid={somenteDigitos(cnpj).length >= 11 && !cnpjOk}
               onChange={(e) => setCnpj(formatarCnpj(e.target.value))}
             />
-            {cnpj.length >= 18 && !cnpjOk ? (
-              <p className="text-xs text-destructive">CNPJ inválido. Confira os dígitos.</p>
+            {somenteDigitos(cnpj).length >= 11 && !cnpjOk ? (
+              <p className="text-xs text-destructive">CNPJ ou CPF inválido. Confira os dígitos.</p>
             ) : !empresa?.cnpj ? (
               <p className="text-xs text-muted-foreground">Esta empresa ainda não tem CNPJ.</p>
             ) : null}
@@ -556,7 +549,7 @@ function Empresas() {
                   <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-4 py-2 font-medium">Empresa</th>
                     <th className="px-4 py-2 font-medium">Identificador</th>
-                    <th className="px-4 py-2 font-medium">CNPJ</th>
+                    <th className="px-4 py-2 font-medium">CNPJ/CPF</th>
                     <th className="px-4 py-2 font-medium">Usuários</th>
                     <th className="px-4 py-2 font-medium">Chamados</th>
                     <th className="px-4 py-2 font-medium">Criada em</th>

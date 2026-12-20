@@ -8,7 +8,9 @@ import { AppShell } from "@/views/app-shell";
 import { Button } from "@/components/ui/button";
 import { CampoCodigo2fa } from "@/views/codigo-2fa";
 import {
+  codigosRecuperacaoRestantesFn,
   confirmarCadastroDuasEtapasFn,
+  gerarCodigosRecuperacaoFn,
   estadoDuasEtapasFn,
   iniciarCadastroDuasEtapasFn,
   removerDuasEtapasFn,
@@ -75,6 +77,90 @@ function TelaSozinha({ children }: { children: ReactNode }) {
           Sair
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Códigos de recuperação: mostrados uma única vez, ao gerar. */
+function CodigosRecuperacao() {
+  const restantes = useQuery({
+    queryKey: ["codigos-recuperacao"],
+    queryFn: () => codigosRecuperacaoRestantesFn(),
+  });
+  const [codigos, setCodigos] = useState<string[] | null>(null);
+  const gerar = useMutation({
+    mutationFn: () => gerarCodigosRecuperacaoFn(),
+    onSuccess: (c) => {
+      setCodigos(c);
+      void restantes.refetch();
+    },
+    onError: (e: Error) => toast.error("Não foi possível gerar", { description: e.message }),
+  });
+  const texto = (codigos ?? []).join("\n");
+  return (
+    <div className="space-y-3 rounded-lg border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">Códigos de recuperação</p>
+          <p className="text-xs text-muted-foreground">
+            Para entrar se perder o celular. {restantes.data ?? 0} de 10 disponíveis.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={gerar.isPending}
+          onClick={() => gerar.mutate()}
+        >
+          {gerar.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
+          {restantes.data ? "Gerar novos" : "Gerar códigos"}
+        </Button>
+      </div>
+      {codigos ? (
+        <div className="space-y-2">
+          <p className="text-xs text-warning">
+            Guarde agora (gerenciador de senhas ou papel). Eles não aparecem de novo e os anteriores
+            deixaram de valer.
+          </p>
+          <ul className="grid grid-cols-2 gap-1 rounded-md bg-muted/40 p-3 font-mono text-sm">
+            {codigos.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="gap-1.5"
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(texto)
+                  .then(() => toast.success("Códigos copiados"))
+              }
+            >
+              <Copy className="size-3.5" /> Copiar
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const url = URL.createObjectURL(
+                  new Blob([`BeagleOne · códigos de recuperação\n\n${texto}\n`], {
+                    type: "text/plain",
+                  }),
+                );
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "beagleone-codigos-recuperacao.txt";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Baixar .txt
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -176,7 +262,9 @@ function PainelDuasEtapas({ aoConcluirExigido = false }: { aoConcluirExigido?: b
             </li>
           ))}
         </ul>
-      ) : cadastro ? (
+      ) : null}
+      {ativo && !cadastro && d!.confirmado ? <CodigosRecuperacao /> : null}
+      {estado.isPending || (ativo && !cadastro) ? null : cadastro ? (
         <div className="space-y-4">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
             <li>Abra o aplicativo autenticador e escolha adicionar conta.</li>

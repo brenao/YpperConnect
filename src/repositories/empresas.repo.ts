@@ -1,6 +1,6 @@
 import { getSupabaseServerClient } from "@/integrations/supabase/server";
 import { ErroDominio } from "./tipos";
-import { cnpjValido, somenteDigitos } from "@/lib/documento";
+import { documentoValido, somenteDigitos } from "@/lib/documento";
 import type { ContextoUsuario } from "@/services/current-user.server";
 
 /**
@@ -83,7 +83,7 @@ export async function criarEmpresa(
   const slug = d.slug.trim().toLowerCase();
   validarSlug(slug);
   const cnpj = somenteDigitos(d.cnpj);
-  if (!cnpjValido(cnpj)) throw new ErroDominio("CNPJ inválido.");
+  if (!documentoValido(cnpj)) throw new ErroDominio("CNPJ ou CPF inválido.");
 
   // Antes de criar a conta de login: CNPJ já usado não deixa conta solta.
   const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
@@ -92,7 +92,7 @@ export async function criarEmpresa(
     .select("id", { count: "exact", head: true })
     .eq("cnpj", cnpj)
     .is("excluido_em", null);
-  if (count) throw new ErroDominio("Já existe uma empresa com este CNPJ.");
+  if (count) throw new ErroDominio("Já existe uma empresa com este CNPJ/CPF.");
 
   const { prepararConta } = await import("./usuarios.repo");
   const conta = await prepararConta(d.adminEmail, d.adminNome);
@@ -206,6 +206,7 @@ export interface UsuarioEmpresa {
   departamento: string | null;
   equipe: string | null;
   cadastradoEm: string;
+  perfilId: string | null;
 }
 
 /** Usuários da empresa, para a tela de edição da plataforma. */
@@ -233,6 +234,7 @@ export async function usuariosEmpresa(
       departamento: string | null;
       equipe: string | null;
       cadastrado_em: string;
+      perfil_id: string | null;
     }[]
   ).map((r) => ({
     id: r.usuario_id,
@@ -248,6 +250,7 @@ export async function usuariosEmpresa(
     departamento: r.departamento ?? null,
     equipe: r.equipe ?? null,
     cadastradoEm: r.cadastrado_em,
+    perfilId: r.perfil_id ?? null,
   }));
 }
 
@@ -290,7 +293,7 @@ export async function atualizarEmpresa(
   exigirOperador(ctx);
   if (d.nome.trim().length < 2) throw new ErroDominio("Informe o nome da empresa");
   const cnpj = somenteDigitos(d.cnpj);
-  if (!cnpjValido(cnpj)) throw new ErroDominio("CNPJ inválido.");
+  if (!documentoValido(cnpj)) throw new ErroDominio("CNPJ ou CPF inválido.");
   const { error } = await getSupabaseServerClient().rpc("atualizar_empresa", {
     p_id: id,
     p_nome: d.nome.trim(),
@@ -319,4 +322,41 @@ export async function excluirEmpresa(
     }
     falha(error);
   }
+}
+
+export interface PerfilEmpresa {
+  id: string;
+  nome: string;
+  cargo: string | null;
+  area: string | null;
+}
+
+/** Perfis de acesso de uma empresa (operador). */
+export async function perfisEmpresa(
+  ctx: ContextoUsuario,
+  tenantId: string,
+): Promise<PerfilEmpresa[]> {
+  exigirOperador(ctx);
+  const { data, error } = await getSupabaseServerClient().rpc("perfis_empresa_plataforma", {
+    p_tenant: tenantId,
+  });
+  if (error) falha(error);
+  return (
+    (data ?? []) as { id: string; nome: string; cargo: string | null; area: string | null }[]
+  ).map((p) => ({ id: p.id, nome: p.nome, cargo: p.cargo ?? null, area: p.area ?? null }));
+}
+
+/** Operador altera administrador e perfil de um usuário (fica na auditoria). */
+export async function definirAcessoUsuario(
+  ctx: ContextoUsuario,
+  d: { tenantId: string; usuarioId: string; admin: boolean; perfilId: string | null },
+): Promise<void> {
+  exigirOperador(ctx);
+  const { error } = await getSupabaseServerClient().rpc("plataforma_definir_acesso", {
+    p_tenant: d.tenantId,
+    p_usuario: d.usuarioId,
+    p_admin: d.admin,
+    p_perfil: d.perfilId,
+  });
+  if (error) falha(error);
 }

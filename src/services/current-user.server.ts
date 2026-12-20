@@ -521,3 +521,63 @@ export async function removerDuasEtapas(fatorId: string): Promise<void> {
   const { error } = await getSupabaseServerClient().auth.mfa.unenroll({ factorId: fatorId });
   if (error) throw new Error(error.message);
 }
+
+// --- Códigos de recuperação do 2FA --------------------------------------
+
+const ALFABETO_RECUPERACAO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function normalizarCodigoRecuperacao(c: string): string {
+  return c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+async function hashCodigo(c: string): Promise<string> {
+  const { createHash } = await import("node:crypto");
+  return createHash("sha256").update(normalizarCodigoRecuperacao(c)).digest("hex");
+}
+
+/** Gera 10 códigos novos (substitui os anteriores). Só aparecem desta vez. */
+export async function gerarCodigosRecuperacao(): Promise<string[]> {
+  const { randomInt } = await import("node:crypto");
+  const codigos = Array.from({ length: 10 }, () => {
+    const s = Array.from(
+      { length: 10 },
+      () => ALFABETO_RECUPERACAO[randomInt(ALFABETO_RECUPERACAO.length)],
+    ).join("");
+    return `${s.slice(0, 5)}-${s.slice(5)}`;
+  });
+  const hashes = await Promise.all(codigos.map(hashCodigo));
+  const { error } = await getSupabaseServerClient().rpc("gerar_codigos_recuperacao", {
+    p_hashes: hashes,
+  });
+  if (error) throw new Error(error.message);
+  return codigos;
+}
+
+export async function codigosRecuperacaoRestantes(): Promise<number> {
+  const { data } = await getSupabaseServerClient().rpc("codigos_recuperacao_restantes");
+  return Number(data ?? 0);
+}
+
+/**
+ * Entra com um código de recuperação: remove o aplicativo autenticador da
+ * conta (a pessoa cadastra de novo em Minha conta).
+ */
+export async function usarCodigoRecuperacao(codigo: string): Promise<void> {
+  const supabase = getSupabaseServerClient();
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Entre com e-mail e senha primeiro.");
+  const { data: valeu, error } = await supabase.rpc("usar_codigo_recuperacao", {
+    p_hash: await hashCodigo(codigo),
+  });
+  if (error) throw new Error(error.message);
+  if (!valeu) throw new Error("Código de recuperação inválido ou já usado.");
+
+  const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+  const admin = getSupabaseAdmin();
+  const { data: fatores } = await admin.auth.admin.mfa.listFactors({ userId: u.user.id });
+  for (const f of fatores?.factors ?? []) {
+    await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId: u.user.id });
+  }
+  // A sessão atual (aal1) passa a valer sem o segundo nível; renova o token.
+  await supabase.auth.refreshSession();
+}

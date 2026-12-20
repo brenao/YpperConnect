@@ -13,9 +13,13 @@ import { ErroDominio } from "@/repositories/tipos";
  *   3. o banco grava; se falhar, a assinatura nova é cancelada;
  *   4. valor e split ficam iguais ao que o banco calcula (mesma rotina da
  *      sincronização diária).
- * Mudança de valor vale para as próximas cobranças e as pendentes; não há
- * cobrança proporcional do período em curso.
+ * Mudança de valor vale para as próximas cobranças e as pendentes. No
+ * aumento (mesmo ciclo, assinatura ativa), os dias que faltam do período
+ * já pago são cobrados à parte (pro rata). Redução não devolve valor.
  */
+
+/** Abaixo disso o Asaas não emite cobrança: a diferença é absorvida. */
+const PRO_RATA_MINIMO_CENTAVOS = 500;
 
 const GATEWAY = asaas;
 
@@ -39,6 +43,9 @@ export interface Simulacao {
   descontoPct: number;
   /** Data da próxima cobrança (AAAA-MM-DD). */
   proximaCobranca: string;
+  /** Cobrança proporcional agora (0 quando não há). */
+  proRataCentavos: number;
+  diasRestantes: number;
 }
 
 type Resposta = Record<string, unknown>;
@@ -79,8 +86,30 @@ async function rpc(ctx: ContextoUsuario, d: PedidoTroca, aplicar: boolean): Prom
   return data as Resposta;
 }
 
+async function proRata(
+  ctx: ContextoUsuario,
+  d: PedidoTroca,
+): Promise<{ valor: number; dias: number }> {
+  const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+  const { data, error } = await getSupabaseServerClient().rpc("pro_rata_troca", {
+    p_tenant: ctx.tenantId,
+    p_plano: d.plano,
+    p_ciclo: d.ciclo,
+    p_usuarios: d.usuarios,
+    p_addon_ia: d.addonIa,
+  });
+  if (error) traduzir(error);
+  const r = (data ?? {}) as Resposta;
+  const valor = Number(r["valor_centavos"] ?? 0);
+  return {
+    valor: valor >= PRO_RATA_MINIMO_CENTAVOS ? valor : 0,
+    dias: Number(r["dias_restantes"] ?? 0),
+  };
+}
+
 export async function simularTroca(ctx: ContextoUsuario, d: PedidoTroca): Promise<Simulacao> {
   const r = await rpc(ctx, d, false);
+  const pr = r["ciclo_mudou"] === true ? { valor: 0, dias: 0 } : await proRata(ctx, d);
   return {
     planoNome: r["plano_nome"] as string,
     valorCicloCentavos: Number(r["valor_ciclo_centavos"]),
@@ -90,6 +119,8 @@ export async function simularTroca(ctx: ContextoUsuario, d: PedidoTroca): Promis
     minimoUsuarios: Number(r["minimo_usuarios"]),
     descontoPct: Number(r["desconto_pct"] ?? 0),
     proximaCobranca: proximaCobranca(r),
+    proRataCentavos: pr.valor,
+    diasRestantes: pr.dias,
   };
 }
 
@@ -101,8 +132,12 @@ export async function aplicarTroca(
   valorCicloCentavos: number;
   proximaCobranca: string;
   semGateway: boolean;
+  proRataCentavos: number;
+  proRataLink: string | null;
 }> {
   const r = await rpc(ctx, d, false);
+  // Calculado antes de gravar: depois, o plano "atual" já é o novo.
+  const pr = r["ciclo_mudou"] === true ? { valor: 0, dias: 0 } : await proRata(ctx, d);
   const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
   const admin = getSupabaseAdmin();
   const vencimento = proximaCobranca(r);
@@ -189,10 +224,47 @@ export async function aplicarTroca(
     }
   }
 
+  // Pro rata: só quando a assinatura continua a mesma no gateway.
+  let proRataCentavos = 0;
+  let proRataLink: string | null = null;
+  if (GATEWAY.configurado() && pr.valor > 0 && !nova && cliente) {
+    const amanha = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", {
+      timeZone: "America/Sao_Paulo",
+    });
+    const descricao = `BeagleOne · proporcional de ${pr.dias} dia(s) · ${String(r["plano_nome"])} · ${d.usuarios} usuários`;
+    try {
+      const c = await GATEWAY.criarCobranca({
+        cliente,
+        forma: d.forma,
+        valorCentavos: pr.valor,
+        vencimento: amanha,
+        descricao,
+        referencia: ctx.tenantId,
+      });
+      proRataCentavos = pr.valor;
+      proRataLink = c.link;
+      await admin.from("cobrancas_avulsas").insert({
+        tenant_id: ctx.tenantId,
+        assinatura_id: r["assinatura_id"] as string,
+        motivo: "pro_rata",
+        valor_centavos: pr.valor,
+        descricao,
+        gateway: GATEWAY.nome,
+        gateway_id: c.id,
+        link: c.link,
+      });
+    } catch (e) {
+      // A troca já valeu: a cobrança proporcional falhar não desfaz o plano.
+      console.error("Falha ao criar a cobrança proporcional:", e);
+    }
+  }
+
   return {
     planoNome: r["plano_nome"] as string,
     valorCicloCentavos: Number(r["valor_ciclo_centavos"]),
     proximaCobranca: vencimento,
     semGateway: !GATEWAY.configurado(),
+    proRataCentavos,
+    proRataLink,
   };
 }

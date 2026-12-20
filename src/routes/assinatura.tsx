@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { sessaoFn } from "@/services/sessao.functions";
 import { nomeRecursoPro, PRO_INCLUI, type SituacaoPlano } from "@/models/plano";
 import { TrocaPlano } from "@/views/troca-plano";
+import { CancelarAssinatura } from "@/views/cancelar-assinatura";
 import { minhaSituacaoIaFn } from "@/services/comercial.functions";
 
 /** Uso de IA no mês: X de Y, com a data de renovação. */
@@ -172,7 +173,10 @@ function Assinatura() {
           </section>
 
           {sessao.data?.admin ? (
-            <TrocaPlano atual={p} />
+            <>
+              <TrocaPlano atual={p} />
+              <CancelarAssinatura plano={p} />
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">
               Só o administrador da empresa muda o plano.

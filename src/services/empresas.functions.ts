@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { cnpjValido } from "@/lib/documento";
+import { documentoValido } from "@/lib/documento";
 
 /** Server functions do cadastro de empresas (operadores da plataforma). */
 
@@ -23,7 +23,7 @@ export const criarEmpresaFn = createServerFn({ method: "POST" })
       .object({
         nome: z.string().trim().min(2, "Informe o nome da empresa"),
         slug: z.string().trim().toLowerCase(),
-        cnpj: z.string().trim().refine(cnpjValido, "CNPJ inválido"),
+        cnpj: z.string().trim().refine(documentoValido, "CNPJ ou CPF inválido"),
         adminNome: z.string().trim().min(2, "Informe o nome do administrador"),
         adminEmail: z.string().trim().toLowerCase().email("E-mail do administrador inválido"),
       })
@@ -53,7 +53,7 @@ export const atualizarEmpresaFn = createServerFn({ method: "POST" })
       .object({
         id: z.string(),
         nome: z.string().trim().min(2, "Informe o nome da empresa"),
-        cnpj: z.string().trim().refine(cnpjValido, "CNPJ inválido"),
+        cnpj: z.string().trim().refine(documentoValido, "CNPJ ou CPF inválido"),
       })
       .parse(d),
   )
@@ -74,3 +74,20 @@ export const excluirEmpresaFn = createServerFn({ method: "POST" })
     await (await repo()).excluirEmpresa(await ctx(), data.id, data.confirmacao);
     return { ok: true };
   });
+
+export const perfisEmpresaFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ tenantId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => (await repo()).perfisEmpresa(await ctx(), data.tenantId));
+
+export const definirAcessoUsuarioFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        tenantId: z.string().uuid(),
+        usuarioId: z.string().uuid(),
+        admin: z.boolean(),
+        perfilId: z.string().uuid().nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => (await repo()).definirAcessoUsuario(await ctx(), data));

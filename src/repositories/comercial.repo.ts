@@ -175,13 +175,10 @@ export async function atualizarAssinatura(
  * próximas cobranças são canceladas no gateway. Quem grava "cancelada" é
  * a rotina diária, no dia seguinte ao último dia de acesso.
  */
-export async function agendarCancelamento(
-  ctx: ContextoUsuario,
-  tenantId: string,
-): Promise<{ encerraEm: string }> {
-  exigirOperador(ctx);
+async function cancelar(tenantId: string, motivo: string | null): Promise<{ encerraEm: string }> {
   const { data, error } = await getSupabaseServerClient().rpc("agendar_cancelamento", {
     p_tenant: tenantId,
+    p_motivo: motivo,
   });
   if (error) falha(error);
   const r = (data ?? {}) as Record<string, unknown>;
@@ -202,6 +199,66 @@ export async function agendarCancelamento(
     }
   }
   return { encerraEm: r["encerra_em"] as string };
+}
+
+export async function agendarCancelamento(
+  ctx: ContextoUsuario,
+  tenantId: string,
+): Promise<{ encerraEm: string }> {
+  exigirOperador(ctx);
+  return cancelar(tenantId, null);
+}
+
+/** Cancelamento pedido pelo administrador da empresa, na tela Assinatura. */
+export async function cancelarPeloCliente(
+  ctx: ContextoUsuario,
+  motivo: string,
+): Promise<{ encerraEm: string }> {
+  const r = await cancelar(ctx.tenantId, motivo);
+  // Aviso à equipe BeagleOne: churn merece contato.
+  try {
+    const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
+    const { data: operadores } = await getSupabaseAdmin().rpc("emails_operadores_plataforma");
+    const destinos = ((operadores ?? []) as string[]).filter(Boolean);
+    const { provedorEmail } = await import("@/services/notificacoes.server");
+    const email = provedorEmail();
+    for (const para of destinos) {
+      await email.enviar({
+        id: `cancelamento-${ctx.tenantId}-${para}`,
+        para,
+        assunto: `Cancelamento agendado · ${ctx.tenantNome}`,
+        texto: `${ctx.nome} agendou o cancelamento da assinatura de ${ctx.tenantNome}.\nAcesso até: ${r.encerraEm}\nMotivo: ${motivo || "(não informado)"}\n\n—\nBeagleOne`,
+      });
+    }
+  } catch (e) {
+    console.error("Falha ao avisar a equipe do cancelamento:", e);
+  }
+  return r;
+}
+
+export interface FaixaPreco {
+  ate: number | null;
+  descontoPct: number;
+}
+
+export async function listarFaixas(): Promise<FaixaPreco[]> {
+  const { data, error } = await getSupabaseServerClient()
+    .from("faixas_preco")
+    .select("ordem, ate, desconto_pct")
+    .order("ordem");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((f) => ({
+    ate: (f.ate as number | null) ?? null,
+    descontoPct: Number(f.desconto_pct),
+  }));
+}
+
+export async function definirFaixas(ctx: ContextoUsuario, faixas: FaixaPreco[]): Promise<void> {
+  exigirOperador(ctx);
+  const { error } = await getSupabaseServerClient().rpc("definir_faixas_preco", {
+    p_faixas: faixas.map((f) => ({ ate: f.ate, desconto_pct: f.descontoPct })),
+  });
+  if (error) falha(error);
 }
 
 export async function listarAfiliados(ctx: ContextoUsuario): Promise<Afiliado[]> {

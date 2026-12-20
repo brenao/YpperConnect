@@ -39,6 +39,13 @@ async function tratar(request: Request): Promise<Response> {
     if (recurso === "ativos" && !id && metodo === "GET") {
       return api.json(await api.listarAtivosApi(ctx, url));
     }
+    if (recurso === "projetos" && metodo === "GET") {
+      if (!id) return api.json(await api.listarProjetosApi(ctx, url));
+      if (sub === "tarefas") return api.json(await api.tarefasProjetoApi(ctx, id));
+    }
+    if (recurso === "mudancas" && !id && metodo === "GET") {
+      return api.json(await api.listarMudancasApi(ctx, url));
+    }
     throw new api.ErroApi(404, "rota_inexistente", "Caminho não existe. Veja GET /api/v1.");
   } catch (e) {
     return api.erroJson(e);

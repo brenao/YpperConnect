@@ -1,7 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Mail, Search } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Mail, Search, UserCog } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +28,9 @@ import { sessaoFn } from "@/services/sessao.functions";
 import { somenteDigitos } from "@/lib/documento";
 import { cn } from "@/lib/utils";
 import {
+  definirAcessoUsuarioFn,
   listarEmpresasFn,
+  perfisEmpresaFn,
   reenviarConviteUsuarioFn,
   usuariosEmpresaFn,
 } from "@/services/empresas.functions";
@@ -77,6 +96,91 @@ function UltimoAcesso({ valor }: { valor: string | null }) {
   );
 }
 
+/** Operador altera administrador e perfil (registrado na auditoria). */
+function DialogAcesso({
+  tenantId,
+  usuario,
+  aoFechar,
+}: {
+  tenantId: string;
+  usuario: UsuarioEmpresa;
+  aoFechar: () => void;
+}) {
+  const qc = useQueryClient();
+  const perfis = useQuery({
+    queryKey: ["perfis-empresa", tenantId],
+    queryFn: () => perfisEmpresaFn({ data: { tenantId } }),
+  });
+  const [admin, setAdmin] = useState(usuario.admin);
+  const [perfilId, setPerfilId] = useState<string>(usuario.perfilId ?? SEM_PERFIL);
+  const salvar = useMutation({
+    mutationFn: () =>
+      definirAcessoUsuarioFn({
+        data: {
+          tenantId,
+          usuarioId: usuario.id,
+          admin,
+          perfilId: perfilId === SEM_PERFIL ? null : perfilId,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Acesso atualizado", { description: "A alteração ficou na auditoria." });
+      void qc.invalidateQueries({ queryKey: ["usuarios-empresa", tenantId] });
+      aoFechar();
+    },
+    onError: (e: Error) => toast.error("Não foi possível alterar", { description: e.message }),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => (o ? null : aoFechar())}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Alterar acesso</DialogTitle>
+          <DialogDescription>
+            {usuario.nome || usuario.email}. A mudança vale no próximo carregamento da pessoa e fica
+            registrada na auditoria da empresa.
+          </DialogDescription>
+        </DialogHeader>
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+          <span>
+            Administrador do sistema
+            <span className="block text-xs text-muted-foreground">
+              Acesso total à empresa, inclusive Administração e Assinatura.
+            </span>
+          </span>
+          <Switch checked={admin} onCheckedChange={setAdmin} />
+        </label>
+        <div className="space-y-1.5">
+          <Label>Perfil de acesso</Label>
+          <Select value={perfilId} onValueChange={setPerfilId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Carregando..." />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SEM_PERFIL}>Sem perfil</SelectItem>
+              {(perfis.data ?? []).map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button disabled={salvar.isPending} onClick={() => salvar.mutate()}>
+            {salvar.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+            Salvar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const SEM_PERFIL = "__sem_perfil__";
+
 function UsuariosDaEmpresa() {
   const { id } = Route.useParams();
   const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
@@ -105,6 +209,7 @@ function UsuariosDaEmpresa() {
     onError: (e: Error) => toast.error("Não foi possível reenviar", { description: e.message }),
   });
 
+  const [editando, setEditando] = useState<UsuarioEmpresa | null>(null);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [pagina, setPagina] = useState(1);
@@ -264,7 +369,18 @@ function UsuariosDaEmpresa() {
                         <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">
                           {new Date(u.cadastradoEm).toLocaleDateString("pt-BR")}
                         </td>
-                        <td className="px-4 py-2 text-right">
+                        <td className="whitespace-nowrap px-4 py-2 text-right">
+                          {u.ativo ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-7"
+                              title="Alterar administrador e perfil"
+                              onClick={() => setEditando(u)}
+                            >
+                              <UserCog className="size-3.5" />
+                            </Button>
+                          ) : null}
                           {u.ativo && u.convitePendente ? (
                             <Button
                               variant="ghost"
@@ -324,6 +440,9 @@ function UsuariosDaEmpresa() {
           </div>
         </div>
       )}
+      {editando ? (
+        <DialogAcesso tenantId={id} usuario={editando} aoFechar={() => setEditando(null)} />
+      ) : null}
     </AppShell>
   );
 }

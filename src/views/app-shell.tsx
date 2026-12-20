@@ -11,6 +11,7 @@ import {
   Palette,
   Lock,
   Activity,
+  Bug,
   BookOpen,
   Boxes,
   GanttChartSquare,
@@ -685,6 +686,18 @@ export function AppShell({
               >
                 <Activity className="size-4" />
                 Status e incidentes
+              </Link>
+              <Link
+                to="/plataforma/erros"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                  pathname.startsWith("/plataforma/erros")
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                )}
+              >
+                <Bug className="size-4" />
+                Erros de tela
               </Link>
             </div>
           ) : null}

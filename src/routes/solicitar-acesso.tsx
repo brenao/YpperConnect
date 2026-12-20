@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { cnpjValido, somenteDigitos } from "@/lib/documento";
+import { documentoValido, formatarDocumento, somenteDigitos } from "@/lib/documento";
 import { cn } from "@/lib/utils";
 import {
   FAIXAS_USUARIOS,
@@ -59,15 +59,6 @@ function faixaDe(qtd?: number): Faixa | null {
   if (qtd <= 25) return "11-25";
   if (qtd <= 50) return "26-50";
   return "51+";
-}
-
-function mascaraCnpj(valor: string): string {
-  const d = somenteDigitos(valor).slice(0, 14);
-  return d
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/\.(\d{3})(\d)/, ".$1/$2")
-    .replace(/(\d{4})(\d)/, "$1-$2");
 }
 
 /** (11) 99999-9999 ou (11) 9999-9999 enquanto digita. */
@@ -155,7 +146,8 @@ function SolicitarAcesso() {
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
-    if (!cnpjValido(somenteDigitos(cnpj))) return setErro("CNPJ inválido. Confira os números.");
+    if (!documentoValido(somenteDigitos(cnpj)))
+      return setErro("CNPJ ou CPF inválido. Confira os números.");
     if (!faixa) return setErro("Escolha quantos usuários vão usar o sistema.");
     if (!modulo) return setErro("Escolha o que a empresa quer usar.");
     if (!integracao) return setErro("Diga se haverá integração com algum sistema.");
@@ -276,14 +268,14 @@ function SolicitarAcesso() {
                     onChange={(e) => setEmpresa(e.target.value)}
                   />
                 </Campo>
-                <Campo id="cnpj" rotulo="CNPJ">
+                <Campo id="cnpj" rotulo="CNPJ (ou CPF, se você é consultor sem empresa)">
                   <Input
                     id="cnpj"
                     required
                     inputMode="numeric"
-                    placeholder="00.000.000/0000-00"
+                    placeholder="00.000.000/0000-00 ou 000.000.000-00"
                     value={cnpj}
-                    onChange={(e) => setCnpj(mascaraCnpj(e.target.value))}
+                    onChange={(e) => setCnpj(formatarDocumento(e.target.value))}
                   />
                 </Campo>
               </div>

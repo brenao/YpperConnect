@@ -2,13 +2,21 @@
  * Integrações: chaves de API e webhooks de saída.
  */
 
-export const ESCOPOS_API = ["chamados:ler", "chamados:escrever", "ativos:ler"] as const;
+export const ESCOPOS_API = [
+  "chamados:ler",
+  "chamados:escrever",
+  "ativos:ler",
+  "projetos:ler",
+  "mudancas:ler",
+] as const;
 export type EscopoApi = (typeof ESCOPOS_API)[number];
 
 export const ESCOPO_API_LABEL: Record<EscopoApi, string> = {
   "chamados:ler": "Ler chamados",
   "chamados:escrever": "Abrir e comentar chamados",
   "ativos:ler": "Ler ativos",
+  "projetos:ler": "Ler projetos e tarefas",
+  "mudancas:ler": "Ler mudanças",
 };
 
 export interface ChaveApi {
@@ -26,6 +34,7 @@ export const EVENTOS_WEBHOOK = [
   "chamado.criado",
   "chamado.atualizado",
   "chamado.resolvido",
+  "chamado.fechado",
   "mudanca.aprovada",
   "mudanca.rejeitada",
 ] as const;
@@ -35,6 +44,7 @@ export const EVENTO_WEBHOOK_LABEL: Record<EventoWebhook, string> = {
   "chamado.criado": "Chamado aberto",
   "chamado.atualizado": "Chamado atualizado (atribuição, atividade, reabertura)",
   "chamado.resolvido": "Chamado resolvido",
+  "chamado.fechado": "Chamado fechado (pelo solicitante, pelo atendimento ou automático)",
   "mudanca.aprovada": "Mudança aprovada",
   "mudanca.rejeitada": "Mudança rejeitada",
 };

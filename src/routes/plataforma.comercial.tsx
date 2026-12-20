@@ -32,6 +32,8 @@ import {
   definirCotaIaFn,
   situacaoIaEmpresaFn,
   metricasIaFn,
+  listarFaixasFn,
+  definirFaixasFn,
   agendarCancelamentoFn,
   atualizarAssinaturaFn,
   salvarParametrosFn,
@@ -744,6 +746,130 @@ function AbaParametros({ atual }: { atual: ParametrosComerciais }) {
   );
 }
 
+/** Faixas de usuários com desconto por degrau (preço por faixa). */
+function FaixasPreco() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["faixas-preco"], queryFn: () => listarFaixasFn() });
+  const [f, setF] = useState<{ ate: number | null; descontoPct: number }[] | null>(null);
+  const lista = f ?? q.data ?? [];
+  const salvar = useMutation({
+    mutationFn: () => definirFaixasFn({ data: { faixas: lista } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["faixas-preco"] });
+      void qc.invalidateQueries({ queryKey: ["planos-publicos"] });
+      setF(null);
+      toast.success("Faixas salvas", {
+        description:
+          "Valem para contratações e trocas. Assinaturas existentes são ajustadas na sincronização diária.",
+      });
+    },
+    onError: erro,
+  });
+  const mudar = (i: number, campo: "ate" | "descontoPct", v: number) =>
+    setF(lista.map((x, j) => (j === i ? { ...x, [campo]: v } : x)));
+  const inicio = (i: number) => (i === 0 ? 1 : (lista[i - 1]?.ate ?? 0) + 1);
+
+  return (
+    <div className="panel max-w-2xl space-y-4 p-5">
+      <div>
+        <p className="font-medium">Faixas de preço</p>
+        <p className="text-xs text-muted-foreground">
+          Desconto por degrau: cada usuário paga o preço da faixa em que cai. Quem contrata mais
+          nunca paga menos no total.
+        </p>
+      </div>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-muted-foreground">
+          <tr>
+            <th className="py-1 font-medium">Do usuário</th>
+            <th className="py-1 font-medium">Até o usuário</th>
+            <th className="py-1 font-medium">Desconto</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {lista.map((x, i) => {
+            const ultima = i === lista.length - 1;
+            return (
+              <tr key={i} className="border-t border-border">
+                <td className="py-2 font-mono">{inicio(i)}</td>
+                <td className="py-2">
+                  {ultima ? (
+                    <span className="text-muted-foreground">em diante</span>
+                  ) : (
+                    <Input
+                      type="number"
+                      min={inicio(i)}
+                      className="h-8 w-24"
+                      value={x.ate ?? ""}
+                      onChange={(e) => mudar(i, "ate", Number(e.target.value) || 0)}
+                    />
+                  )}
+                </td>
+                <td className="py-2">
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      min={0}
+                      max={99}
+                      step={0.5}
+                      className="h-8 w-20"
+                      value={x.descontoPct}
+                      onChange={(e) => mudar(i, "descontoPct", Number(e.target.value) || 0)}
+                    />
+                    %
+                  </div>
+                </td>
+                <td className="py-2 text-right">
+                  {lista.length > 1 ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const n = lista.filter((_, j) => j !== i);
+                        const ult = n[n.length - 1];
+                        if (ult) ult.ate = null;
+                        setF(n.map((y) => ({ ...y })));
+                      }}
+                    >
+                      Remover
+                    </Button>
+                  ) : null}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={lista.length >= 8}
+          onClick={() => {
+            const n = lista.map((y) => ({ ...y }));
+            const ult = n[n.length - 1];
+            const pen = n[n.length - 2];
+            if (ult) ult.ate = (pen?.ate ?? 0) + 10;
+            n.push({ ate: null, descontoPct: ult?.descontoPct ?? 0 });
+            setF(n);
+          }}
+        >
+          Adicionar faixa
+        </Button>
+        <Button size="sm" disabled={!f || salvar.isPending} onClick={() => salvar.mutate()}>
+          {salvar.isPending ? "Salvando..." : "Salvar faixas"}
+        </Button>
+        {f ? (
+          <Button variant="ghost" size="sm" onClick={() => setF(null)}>
+            Descartar
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function Comercial() {
   const qc = useQueryClient();
   const { aba = "assinaturas" } = Route.useSearch();
@@ -823,7 +949,10 @@ function Comercial() {
             </TabsList>
 
             <TabsContent value="parametros" className="mt-4">
-              <AbaParametros atual={d.parametros} />
+              <div className="space-y-4">
+                <AbaParametros atual={d.parametros} />
+                <FaixasPreco />
+              </div>
             </TabsContent>
 
             <TabsContent value="assinaturas" className="mt-4">

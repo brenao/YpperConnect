@@ -36,11 +36,12 @@ select public.processar_evento_gateway('asaas', 'evt_27a', 'pagamento_confirmado
 
 set local role authenticated;
 
--- 1: cliente nao agenda cancelamento pelo banco
+-- 1: quem nao administra a empresa nao agenda cancelamento
+-- (desde a Sprint 12 o administrador da empresa pode; ver teste 51)
 select set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-0000000027a1","role":"authenticated"}', true);
+  '{"sub":"00000000-0000-0000-0000-0000000027ff","role":"authenticated"}', true);
 select throws_ok($$select public.agendar_cancelamento((select mensal from t))$$, '42501', null,
-                 'So o operador agenda o cancelamento');
+                 'Quem nao administra nao agenda o cancelamento');
 
 -- Operador
 select set_config('request.jwt.claims',

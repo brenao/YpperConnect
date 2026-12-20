@@ -116,6 +116,18 @@ export const asaas: GatewayPagamento = {
     });
   },
 
+  async criarCobranca(d) {
+    const r = await chamar<{ id: string; invoiceUrl?: string }>("POST", "/payments", {
+      customer: d.cliente,
+      billingType: TIPO_COBRANCA[d.forma],
+      value: Math.round(d.valorCentavos) / 100,
+      dueDate: d.vencimento,
+      description: d.descricao,
+      externalReference: d.referencia,
+    });
+    return { id: r.id, link: r.invoiceUrl ?? null };
+  },
+
   async cancelarAssinatura(id) {
     await chamar("DELETE", `/subscriptions/${encodeURIComponent(id)}`);
   },

@@ -124,6 +124,10 @@ export const atualizarChamadoFn = createServerFn({ method: "POST" })
     if (mudancas.status === "resolvido" && antes?.status !== "resolvido") {
       await avisarChamado("resolvido", id, ctx.id);
     }
+    if (mudancas.status === "fechado" && antes?.status !== "fechado") {
+      const { dispararWebhookChamado } = await import("@/services/webhooks.server");
+      await dispararWebhookChamado(id, "chamado.fechado");
+    }
 
     return { ok: true };
   });
@@ -175,6 +179,9 @@ export const confirmarSolucaoFn = createServerFn({ method: "POST" })
     if (!data.aceita) {
       const { avisarChamado } = await import("@/services/chamados-avisos.server");
       await avisarChamado("reaberto", data.id, ctx.id, { texto: data.motivo });
+    } else {
+      const { dispararWebhookChamado } = await import("@/services/webhooks.server");
+      await dispararWebhookChamado(data.id, "chamado.fechado");
     }
     return { ok: true };
   });

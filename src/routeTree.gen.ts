@@ -53,11 +53,13 @@ import { Route as AdministracaoSistemasRouteImport } from './routes/administraca
 import { Route as AdministracaoUsuariosRouteImport } from './routes/administracao.usuarios'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiRotinasRouteImport } from './routes/api/rotinas'
+import { Route as ApiSaudeRouteImport } from './routes/api/saude'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as IndicacaoCodigoRouteImport } from './routes/indicacao.$codigo'
 import { Route as PlataformaComercialRouteImport } from './routes/plataforma.comercial'
 import { Route as PlataformaEmpresasRouteImport } from './routes/plataforma.empresas'
+import { Route as PlataformaErrosRouteImport } from './routes/plataforma.erros'
 import { Route as PlataformaIncidentesRouteImport } from './routes/plataforma.incidentes'
 import { Route as PlataformaSolicitacoesRouteImport } from './routes/plataforma.solicitacoes'
 import { Route as ProjetosProjectIdRouteImport } from './routes/projetos_.$projectId'
@@ -290,6 +292,11 @@ const ApiRotinasRoute = ApiRotinasRouteImport.update({
   path: '/api/rotinas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSaudeRoute = ApiSaudeRouteImport.update({
+  id: '/api/saude',
+  path: '/api/saude',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -313,6 +320,11 @@ const PlataformaComercialRoute = PlataformaComercialRouteImport.update({
 const PlataformaEmpresasRoute = PlataformaEmpresasRouteImport.update({
   id: '/plataforma/empresas',
   path: '/plataforma/empresas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlataformaErrosRoute = PlataformaErrosRouteImport.update({
+  id: '/plataforma/erros',
+  path: '/plataforma/erros',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlataformaIncidentesRoute = PlataformaIncidentesRouteImport.update({
@@ -390,11 +402,13 @@ export interface FileRoutesByFullPath {
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/rotinas': typeof ApiRotinasRoute
+  '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
+  '/plataforma/erros': typeof PlataformaErrosRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
@@ -447,11 +461,13 @@ export interface FileRoutesByTo {
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/rotinas': typeof ApiRotinasRoute
+  '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
+  '/plataforma/erros': typeof PlataformaErrosRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
@@ -505,11 +521,13 @@ export interface FileRoutesById {
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
   '/api/rotinas': typeof ApiRotinasRoute
+  '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/indicacao/$codigo': typeof IndicacaoCodigoRoute
   '/plataforma/comercial': typeof PlataformaComercialRoute
   '/plataforma/empresas': typeof PlataformaEmpresasRoute
+  '/plataforma/erros': typeof PlataformaErrosRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
   '/projetos_/$projectId': typeof ProjetosProjectIdRoute
@@ -564,11 +582,13 @@ export interface FileRouteTypes {
     | '/administracao/usuarios'
     | '/api/chat'
     | '/api/rotinas'
+    | '/api/saude'
     | '/auth/callback'
     | '/auth/confirm'
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
     | '/plataforma/empresas'
+    | '/plataforma/erros'
     | '/plataforma/incidentes'
     | '/plataforma/solicitacoes'
     | '/projetos/$projectId'
@@ -621,11 +641,13 @@ export interface FileRouteTypes {
     | '/administracao/usuarios'
     | '/api/chat'
     | '/api/rotinas'
+    | '/api/saude'
     | '/auth/callback'
     | '/auth/confirm'
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
     | '/plataforma/empresas'
+    | '/plataforma/erros'
     | '/plataforma/incidentes'
     | '/plataforma/solicitacoes'
     | '/projetos/$projectId'
@@ -678,11 +700,13 @@ export interface FileRouteTypes {
     | '/administracao/usuarios'
     | '/api/chat'
     | '/api/rotinas'
+    | '/api/saude'
     | '/auth/callback'
     | '/auth/confirm'
     | '/indicacao/$codigo'
     | '/plataforma/comercial'
     | '/plataforma/empresas'
+    | '/plataforma/erros'
     | '/plataforma/incidentes'
     | '/plataforma/solicitacoes'
     | '/projetos_/$projectId'
@@ -736,11 +760,13 @@ export interface RootRouteChildren {
   AdministracaoUsuariosRoute: typeof AdministracaoUsuariosRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiRotinasRoute: typeof ApiRotinasRoute
+  ApiSaudeRoute: typeof ApiSaudeRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   IndicacaoCodigoRoute: typeof IndicacaoCodigoRoute
   PlataformaComercialRoute: typeof PlataformaComercialRoute
   PlataformaEmpresasRoute: typeof PlataformaEmpresasRoute
+  PlataformaErrosRoute: typeof PlataformaErrosRoute
   PlataformaIncidentesRoute: typeof PlataformaIncidentesRoute
   PlataformaSolicitacoesRoute: typeof PlataformaSolicitacoesRoute
   ProjetosProjectIdRoute: typeof ProjetosProjectIdRoute
@@ -1060,6 +1086,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRotinasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/saude': {
+      id: '/api/saude'
+      path: '/api/saude'
+      fullPath: '/api/saude'
+      preLoaderRoute: typeof ApiSaudeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -1093,6 +1126,13 @@ declare module '@tanstack/react-router' {
       path: '/plataforma/empresas'
       fullPath: '/plataforma/empresas'
       preLoaderRoute: typeof PlataformaEmpresasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plataforma/erros': {
+      id: '/plataforma/erros'
+      path: '/plataforma/erros'
+      fullPath: '/plataforma/erros'
+      preLoaderRoute: typeof PlataformaErrosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/plataforma/incidentes': {
@@ -1184,11 +1224,13 @@ const rootRouteChildren: RootRouteChildren = {
   AdministracaoUsuariosRoute: AdministracaoUsuariosRoute,
   ApiChatRoute: ApiChatRoute,
   ApiRotinasRoute: ApiRotinasRoute,
+  ApiSaudeRoute: ApiSaudeRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   IndicacaoCodigoRoute: IndicacaoCodigoRoute,
   PlataformaComercialRoute: PlataformaComercialRoute,
   PlataformaEmpresasRoute: PlataformaEmpresasRoute,
+  PlataformaErrosRoute: PlataformaErrosRoute,
   PlataformaIncidentesRoute: PlataformaIncidentesRoute,
   PlataformaSolicitacoesRoute: PlataformaSolicitacoesRoute,
   ProjetosProjectIdRoute: ProjetosProjectIdRoute,

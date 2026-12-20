@@ -223,3 +223,30 @@ export const metricasIaFn = createServerFn({ method: "GET" })
       abertos30d: Number(o["abertos_30d"] ?? 0),
     };
   });
+
+/** Cancelamento pelo administrador da empresa (fim do período já pago). */
+export const cancelarAssinaturaClienteFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ motivo: z.string().trim().max(1000) }).parse(d))
+  .handler(async ({ data }) => (await repo()).cancelarPeloCliente(await ctx(), data.motivo));
+
+export const listarFaixasFn = createServerFn({ method: "GET" }).handler(async () =>
+  (await repo()).listarFaixas(),
+);
+
+export const definirFaixasFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        faixas: z
+          .array(
+            z.object({
+              ate: z.number().int().positive().nullable(),
+              descontoPct: z.number().min(0).max(99.99),
+            }),
+          )
+          .min(1)
+          .max(8),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => (await repo()).definirFaixas(await ctx(), data.faixas));

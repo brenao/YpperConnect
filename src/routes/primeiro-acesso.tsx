@@ -7,7 +7,7 @@ import { CampoSenha, RegrasDaSenha } from "@/components/campo-senha";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cnpjValido, somenteDigitos } from "@/lib/documento";
+import { documentoValido, formatarDocumento, somenteDigitos } from "@/lib/documento";
 import { senhaForte } from "@/models/senha";
 import {
   primeiroAcessoCodigoFn,
@@ -28,16 +28,6 @@ export const Route = createFileRoute("/primeiro-acesso")({
   component: PrimeiroAcesso,
 });
 
-/** 00.000.000/0000-00 enquanto digita. */
-function mascaraCnpj(valor: string): string {
-  const d = somenteDigitos(valor).slice(0, 14);
-  return d
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/\.(\d{3})(\d)/, ".$1/$2")
-    .replace(/(\d{4})(\d)/, "$1-$2");
-}
-
 function PrimeiroAcesso() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -54,7 +44,8 @@ function PrimeiroAcesso() {
   async function pedirCodigo(e?: FormEvent) {
     e?.preventDefault();
     setErro(null);
-    if (!cnpjValido(somenteDigitos(cnpj))) return setErro("CNPJ inválido. Confira os números.");
+    if (!documentoValido(somenteDigitos(cnpj)))
+      return setErro("CNPJ ou CPF inválido. Confira os números.");
     setEnviando(true);
     try {
       await primeiroAcessoCodigoFn({ data: { email, cnpj: somenteDigitos(cnpj) } });
@@ -103,8 +94,8 @@ function PrimeiroAcesso() {
             <div>
               <h1 className="text-lg font-semibold">Primeiro acesso</h1>
               <p className="text-sm text-muted-foreground">
-                Informe o seu e-mail e o CNPJ da sua empresa. Vamos enviar um código para você criar
-                a sua senha.
+                Informe o seu e-mail e o CNPJ da sua empresa (ou o CPF, se a conta é de consultor).
+                Vamos enviar um código para você criar a sua senha.
               </p>
             </div>
             <div className="space-y-2">
@@ -120,14 +111,14 @@ function PrimeiroAcesso() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cnpj">CNPJ da empresa</Label>
+              <Label htmlFor="cnpj">CNPJ da empresa (ou CPF do consultor)</Label>
               <Input
                 id="cnpj"
                 inputMode="numeric"
                 placeholder="00.000.000/0000-00"
                 required
                 value={cnpj}
-                onChange={(e) => setCnpj(mascaraCnpj(e.target.value))}
+                onChange={(e) => setCnpj(formatarDocumento(e.target.value))}
               />
             </div>
             {erro ? (
@@ -219,7 +210,7 @@ function PrimeiroAcesso() {
                   setEtapa(1);
                 }}
               >
-                Corrigir e-mail ou CNPJ
+                Corrigir e-mail ou documento
               </button>
               <button
                 type="button"

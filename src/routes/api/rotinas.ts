@@ -40,18 +40,25 @@ async function executar(): Promise<Response> {
   // Webhooks que falharam: nova tentativa (até 5).
   const { reenviarWebhooksPendentes } = await import("@/services/webhooks.server");
   const webhooks = await reenviarWebhooksPendentes();
+  // Fechamentos automáticos do banco: dispara "chamado.fechado".
+  const { enviarWebhooksEnfileirados } = await import("@/services/webhooks.server");
+  const webhooksFechamento = await enviarWebhooksEnfileirados();
   // Fim do desconto do cupom, fim do split e carteiras novas de afiliado.
   const gateway = await sincronizarGateway();
   // Cancelamentos agendados: encerra no dia seguinte ao último dia de acesso.
   const { getSupabaseAdmin } = await import("@/integrations/supabase/admin.server");
   const encerradas = await getSupabaseAdmin().rpc("encerrar_assinaturas_vencidas");
   if (encerradas.error) console.error("Falha ao encerrar assinaturas:", encerradas.error.message);
+  // Falhas de tela com mais de 90 dias.
+  const errosLimpos = await getSupabaseAdmin().rpc("limpar_erros_tela");
 
   return Response.json({
     lembretes,
     ativos,
     fila,
     webhooks,
+    webhooksFechamento,
+    errosLimpos: errosLimpos.data ?? 0,
     gateway,
     assinaturasEncerradas: encerradas.data ?? 0,
   });
