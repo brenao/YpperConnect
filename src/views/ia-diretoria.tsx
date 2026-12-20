@@ -78,7 +78,7 @@ export function MetricasIaEmpresa() {
         Usos de IA no mês corrente e chamados evitados pela base de conhecimento nos últimos 30
         dias.
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Usos de IA no mês</p>
           <p className="mt-1 text-2xl font-semibold">{m.usos}</p>
@@ -92,6 +92,11 @@ export function MetricasIaEmpresa() {
           <p className="text-xs text-muted-foreground">Taxa de deflexão</p>
           <p className="mt-1 text-2xl font-semibold">{taxa}%</p>
           <p className="text-xs text-muted-foreground">evitados ÷ (evitados + abertos)</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Problemas por sugestão (30 dias)</p>
+          <p className="mt-1 text-2xl font-semibold">{m.problemasSugeridos30d}</p>
+          <p className="text-xs text-muted-foreground">recorrência detectada e IA</p>
         </div>
       </div>
       {recursos.length ? (

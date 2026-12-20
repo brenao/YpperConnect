@@ -12,6 +12,7 @@ import {
   Lock,
   Activity,
   Bug,
+  Timer,
   BookOpen,
   Boxes,
   GanttChartSquare,
@@ -527,6 +528,16 @@ export function AppShell({
   }
   const grupoItsm = resolver(navItsm);
   const grupoProjetos = resolver(navProjetos);
+  // Apontamento de horas: para quem acessa projetos (cada um vê as suas).
+  if (grupoProjetos.some((i) => i.to === "/projetos")) {
+    grupoProjetos.push({
+      to: "/minhas-horas",
+      label: "Minhas horas",
+      icon: Timer,
+      contador: null,
+      pro: semPro,
+    });
+  }
 
   return (
     <div className="flex min-h-screen">

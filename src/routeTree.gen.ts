@@ -28,6 +28,7 @@ import { Route as GovernancaRouteImport } from './routes/governanca'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MatrizRouteImport } from './routes/matriz'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
+import { Route as MinhasHorasRouteImport } from './routes/minhas-horas'
 import { Route as MudancasRouteImport } from './routes/mudancas'
 import { Route as ParalisadosRouteImport } from './routes/paralisados'
 import { Route as PermissoesRouteImport } from './routes/permissoes'
@@ -160,6 +161,11 @@ const MatrizRoute = MatrizRouteImport.update({
 const MinhaContaRoute = MinhaContaRouteImport.update({
   id: '/minha-conta',
   path: '/minha-conta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MinhasHorasRoute = MinhasHorasRouteImport.update({
+  id: '/minhas-horas',
+  path: '/minhas-horas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MudancasRoute = MudancasRouteImport.update({
@@ -378,6 +384,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/matriz': typeof MatrizRoute
   '/minha-conta': typeof MinhaContaRoute
+  '/minhas-horas': typeof MinhasHorasRoute
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
@@ -437,6 +444,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/matriz': typeof MatrizRoute
   '/minha-conta': typeof MinhaContaRoute
+  '/minhas-horas': typeof MinhasHorasRoute
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
@@ -497,6 +505,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/matriz': typeof MatrizRoute
   '/minha-conta': typeof MinhaContaRoute
+  '/minhas-horas': typeof MinhasHorasRoute
   '/mudancas': typeof MudancasRoute
   '/paralisados': typeof ParalisadosRoute
   '/permissoes': typeof PermissoesRoute
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/matriz'
     | '/minha-conta'
+    | '/minhas-horas'
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/matriz'
     | '/minha-conta'
+    | '/minhas-horas'
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
@@ -676,6 +687,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/matriz'
     | '/minha-conta'
+    | '/minhas-horas'
     | '/mudancas'
     | '/paralisados'
     | '/permissoes'
@@ -736,6 +748,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MatrizRoute: typeof MatrizRoute
   MinhaContaRoute: typeof MinhaContaRoute
+  MinhasHorasRoute: typeof MinhasHorasRoute
   MudancasRoute: typeof MudancasRoute
   ParalisadosRoute: typeof ParalisadosRoute
   PermissoesRoute: typeof PermissoesRoute
@@ -909,6 +922,13 @@ declare module '@tanstack/react-router' {
       path: '/minha-conta'
       fullPath: '/minha-conta'
       preLoaderRoute: typeof MinhaContaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/minhas-horas': {
+      id: '/minhas-horas'
+      path: '/minhas-horas'
+      fullPath: '/minhas-horas'
+      preLoaderRoute: typeof MinhasHorasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mudancas': {
@@ -1200,6 +1220,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MatrizRoute: MatrizRoute,
   MinhaContaRoute: MinhaContaRoute,
+  MinhasHorasRoute: MinhasHorasRoute,
   MudancasRoute: MudancasRoute,
   ParalisadosRoute: ParalisadosRoute,
   PermissoesRoute: PermissoesRoute,

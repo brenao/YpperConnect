@@ -13,7 +13,7 @@ import {
   type LinhaRelatorio,
 } from "@/models/relatorios";
 import type { Priority } from "@/models/itsm-types";
-import { relatorioAtendimentoFn } from "@/services/relatorios.functions";
+import { relatorioAtendimentoFn, relatorioHorasUteisFn } from "@/services/relatorios.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/relatorios")({
@@ -53,6 +53,11 @@ function Relatorios() {
     queryKey: ["relatorio-atendimento", dias],
     queryFn: () => relatorioAtendimentoFn({ data: { dias } }),
   });
+  const uteis = useQuery({
+    queryKey: ["relatorio-horas-uteis", dias],
+    queryFn: () => relatorioHorasUteisFn({ data: { dias } }),
+  });
+  const u = uteis.data;
   const d = q.data;
   const r = d?.resumo;
   const maiorIdade = Math.max(1, ...(d?.idade ?? []).map((i) => i.total));
@@ -93,7 +98,8 @@ function Relatorios() {
         <div className="space-y-6">
           <p className="text-xs text-muted-foreground">
             Chamados resolvidos nos últimos {d.dias} dias (problemas ficam de fora). Backlog e
-            idade: o que está aberto agora. Tempos em horas corridas.
+            idade: o que está aberto agora. Tempos em horas corridas; entre parênteses, em horas
+            úteis (expediente e feriados da empresa).
           </p>
 
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -105,7 +111,10 @@ function Relatorios() {
             <Kpi
               rotulo="Tempo médio de resolução (MTTR)"
               valor={fmtHoras(r.mttrHoras)}
-              detalhe={`Primeira resposta em ${fmtHoras(r.mttaHoras)} (MTTA)`}
+              detalhe={
+                `Primeira resposta em ${fmtHoras(r.mttaHoras)} (MTTA)` +
+                (u ? ` · úteis: ${fmtHoras(u.mttrHorasUteis)} e ${fmtHoras(u.mttaHorasUteis)}` : "")
+              }
             />
             <Kpi
               rotulo="Dentro do SLA"
@@ -171,12 +180,13 @@ function Relatorios() {
                 baixar(
                   `prioridade-${d.dias}d.csv`,
                   paraCsv(
-                    ["Prioridade", "Resolvidos", "Abertos", "MTTR (h)", "SLA %"],
+                    ["Prioridade", "Resolvidos", "Abertos", "MTTR (h)", "MTTR úteis (h)", "SLA %"],
                     d.porPrioridade.map((p) => [
                       p.prioridade,
                       p.resolvidos,
                       p.abertos,
                       p.mttrHoras,
+                      u?.porPrioridade[p.prioridade]?.mttrHorasUteis ?? null,
                       p.slaPct,
                     ]),
                   ),
@@ -190,6 +200,7 @@ function Relatorios() {
                   <th className="px-4 py-2 text-right font-medium">Resolvidos</th>
                   <th className="px-4 py-2 text-right font-medium">Abertos</th>
                   <th className="px-4 py-2 text-right font-medium">MTTR</th>
+                  <th className="px-4 py-2 text-right font-medium">MTTR úteis</th>
                   <th className="px-4 py-2 text-right font-medium">SLA</th>
                 </tr>
               </thead>
@@ -202,6 +213,9 @@ function Relatorios() {
                     <td className="px-4 py-2 text-right font-mono">{p.resolvidos}</td>
                     <td className="px-4 py-2 text-right font-mono">{p.abertos}</td>
                     <td className="px-4 py-2 text-right font-mono">{fmtHoras(p.mttrHoras)}</td>
+                    <td className="px-4 py-2 text-right font-mono text-muted-foreground">
+                      {fmtHoras(u?.porPrioridade[p.prioridade]?.mttrHorasUteis ?? null)}
+                    </td>
                     <td className={cn("px-4 py-2 text-right font-mono", corPct(p.slaPct))}>
                       {fmtPct(p.slaPct)}
                     </td>

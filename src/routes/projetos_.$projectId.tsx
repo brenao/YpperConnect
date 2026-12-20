@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
+import { HorasProjeto } from "@/views/horas-projeto";
+import { gerarXmlMsProject } from "@/models/exportar-msproject";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileDown, Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
 import { ProjectDialog } from "@/views/project-dialogs";
@@ -608,21 +610,75 @@ function DetalheProjeto() {
         ) : null}
 
         <Tabs defaultValue="tarefas">
-          <TabsList>
-            <TabsTrigger value="tarefas">Cronograma</TabsTrigger>
-            <TabsTrigger value="gantt">Gantt</TabsTrigger>
-            <TabsTrigger value="kanban">Kanban</TabsTrigger>
-            {mostrarAcesso ? (
-              <TabsTrigger value="acesso" className="gap-1.5">
-                Acesso
-                {pendentesAcesso > 0 ? (
-                  <span className="rounded-full bg-warning px-1.5 text-[10px] font-semibold text-background">
-                    {pendentesAcesso}
-                  </span>
-                ) : null}
-              </TabsTrigger>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TabsList>
+              <TabsTrigger value="tarefas">Cronograma</TabsTrigger>
+              <TabsTrigger value="gantt">Gantt</TabsTrigger>
+              <TabsTrigger value="kanban">Kanban</TabsTrigger>
+              {pro ? <TabsTrigger value="horas">Horas</TabsTrigger> : null}
+              {mostrarAcesso ? (
+                <TabsTrigger value="acesso" className="gap-1.5">
+                  Acesso
+                  {pendentesAcesso > 0 ? (
+                    <span className="rounded-full bg-warning px-1.5 text-[10px] font-semibold text-background">
+                      {pendentesAcesso}
+                    </span>
+                  ) : null}
+                </TabsTrigger>
+              ) : null}
+            </TabsList>
+            {pro ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="gap-1.5 text-muted-foreground"
+                title="Arquivo XML que o Microsoft Project abre (Arquivo › Abrir)"
+                onClick={() => {
+                  const iso = (d: Date | string) =>
+                    (typeof d === "string" ? new Date(d) : d).toISOString().slice(0, 10);
+                  const xml = gerarXmlMsProject({
+                    nomeProjeto: projeto.nome,
+                    inicioProjeto: iso(projeto.inicio),
+                    fimProjeto: iso(projeto.fim),
+                    tarefas: tarefas.map((t) => ({
+                      id: t.id,
+                      paiId: t.paiId,
+                      nome: t.nome,
+                      inicio: iso(t.inicio),
+                      fim: iso(t.fim),
+                      progresso: t.progresso,
+                      marco: t.marco,
+                      duracao: t.duracao,
+                      duracaoUnidade: t.duracaoUnidade,
+                      ordem: t.ordem,
+                      restricaoInicio: t.restricaoInicio ? iso(t.restricaoInicio) : null,
+                    })),
+                    predecessoras: vinculos.predecessoras,
+                    responsaveis: vinculos.responsaveis,
+                    recursos: recursos.map((r) => ({
+                      id: r.id,
+                      nome: r.nome,
+                      custoHora: r.custoHora,
+                    })),
+                  });
+                  const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${projeto.nome
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .replace(/[^a-zA-Z0-9]+/g, "-")}.xml`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast.success("Arquivo gerado", {
+                    description: "No MS Project: Arquivo › Abrir › escolha o .xml.",
+                  });
+                }}
+              >
+                <FileDown className="size-3.5" /> Exportar para o MS Project
+              </Button>
             ) : null}
-          </TabsList>
+          </div>
 
           {/* ----------------------------------------------------- tarefas */}
           <TabsContent value="tarefas" className="mt-4 space-y-4">
@@ -777,6 +833,26 @@ function DetalheProjeto() {
               />
             )}
           </TabsContent>
+
+          {/* -------------------------------------------------------- horas */}
+          {pro ? (
+            <TabsContent value="horas" className="mt-4">
+              <HorasProjeto
+                projetoId={projectId}
+                projetoNome={projeto.nome}
+                tarefas={tarefas}
+                responsaveis={vinculos.responsaveis}
+                recursos={recursos.map((r) => ({
+                  id: r.id,
+                  nome: r.nome,
+                  custoHora: r.custoHora,
+                  horasDia: r.horasDia,
+                }))}
+                usuarioId={sessaoPlano.data?.usuario?.id ?? ""}
+                admin={sessaoPlano.data?.admin === true}
+              />
+            </TabsContent>
+          ) : null}
 
           {/* ------------------------------------------------------- acesso */}
           {mostrarAcesso ? (

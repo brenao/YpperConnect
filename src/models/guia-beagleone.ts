@@ -83,7 +83,10 @@ export const GUIA: SecaoGuia[] = [
     publico: "ti",
     palavras: ["ativo", "cmdb", "inventario", "equipamento", "licenca", "garantia"],
     texto:
-      "**ITSM › Ativos**: inventário de equipamentos e softwares, vinculados a chamados e mudanças, com aviso de vencimento (garantia, contrato, licença).",
+      "**ITSM › Ativos**: inventário de equipamentos e softwares, vinculados a chamados e mudanças, com aviso de vencimento (garantia, contrato, licença).\n" +
+      "- **Relações**: no detalhe do ativo, ligue um ao outro (depende de, hospeda, usa...). **Ver mapa** desenha as ligações e o aviso mostra o que para se o ativo parar.\n" +
+      "- **Licenças em uso × compradas**: em licenças e softwares, aloque para pessoas ou equipamentos; o sistema não deixa passar do comprado.\n" +
+      "- **Importar**: baixe o modelo, preencha no Excel e salve como CSV.",
   },
   {
     id: "projetos",
@@ -165,7 +168,8 @@ export const GUIA: SecaoGuia[] = [
     ],
     texto:
       "No login, clique em **Primeiro acesso**: informe seu e-mail e o **CNPJ da empresa**, digite o código de 6 dígitos enviado por e-mail e crie uma senha forte (10+ caracteres, maiúscula, minúscula, número e símbolo).\n" +
-      "Esqueceu a senha? Use **Esqueci minha senha** no login. Se o e-mail não chegar, confira o lixo eletrônico. A empresa pode exigir **verificação em duas etapas** (Administração › Segurança).",
+      "Esqueceu a senha? Use **Esqueci minha senha** no login. Se o e-mail não chegar, confira o lixo eletrônico. A empresa pode exigir **verificação em duas etapas** (Administração › Segurança).\n" +
+      "Com as duas etapas ativas, gere os **códigos de recuperação** em Minha conta e guarde. Se perder o celular, no login clique em **Usar código de recuperação** e cadastre o aplicativo de novo. Consultores sem CNPJ usam o **CPF** no lugar do CNPJ.",
   },
   {
     id: "assinatura",
@@ -183,7 +187,7 @@ export const GUIA: SecaoGuia[] = [
       "essencial",
     ],
     texto:
-      "**Administração › Assinatura**: plano atual, módulos, usuários pagantes, renovação e o uso de IA no mês. Para contratar ou mudar de plano, escolha o plano, o ciclo (mensal ou anual), o número de usuários e a forma de pagamento (**Pix** ou **cartão de crédito**). O novo valor vale nas próximas cobranças.",
+      "**Administração › Assinatura**: plano atual, módulos, usuários pagantes, renovação e o uso de IA no mês. Para contratar ou mudar de plano, escolha o plano, o ciclo (mensal ou anual), o número de usuários e a forma de pagamento (**Pix** ou **cartão de crédito**). O novo valor vale nas próximas cobranças; no aumento, os dias que faltam do período já pago são cobrados à parte (proporcional). Para encerrar, use **Cancelar assinatura** no fim da página: o acesso continua até o fim do período pago.",
   },
   {
     id: "notificacoes",
@@ -192,6 +196,25 @@ export const GUIA: SecaoGuia[] = [
     palavras: ["notificacao", "email", "teams", "aviso", "integracao", "api", "webhook"],
     texto:
       "**Administração › Notificações**: avisos por e-mail e no Microsoft Teams. **Administração › Integrações** (plano Pro): chaves de API e webhooks para ligar o BeagleOne a outros sistemas.",
+  },
+  {
+    id: "horas",
+    titulo: "Apontamento de horas, custo e curva S (plano Pro)",
+    publico: "todos",
+    palavras: [
+      "horas",
+      "apontamento",
+      "apontar",
+      "timesheet",
+      "cronometro",
+      "custo",
+      "curva s",
+      "ms project",
+      "exportar",
+    ],
+    texto:
+      "**Projetos › Minhas horas**: aponte o tempo nas tarefas em que você é responsável, digitando (ex.: 1:30) ou com o **cronômetro**. Na aba **Horas** do projeto, o gerente vê planejado × apontado por tarefa, o custo (horas × custo/hora do recurso, cadastrado em Recursos), a **curva S** e os índices SPI e CPI.\n" +
+      "**Exportar para o MS Project**: botão ao lado das abas do projeto; no Project, use Arquivo › Abrir e escolha o .xml.",
   },
   {
     id: "configuracoes",

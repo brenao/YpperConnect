@@ -189,6 +189,7 @@ export interface MetricasIa {
   porRecurso: Record<string, number>;
   evitados30d: number;
   abertos30d: number;
+  problemasSugeridos30d: number;
 }
 
 // gpt-6-luna: US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída.
@@ -221,6 +222,7 @@ export const metricasIaFn = createServerFn({ method: "GET" })
       porRecurso: Object.fromEntries(Object.entries(por).map(([k, v]) => [k, Number(v)])),
       evitados30d: Number(o["evitados_30d"] ?? 0),
       abertos30d: Number(o["abertos_30d"] ?? 0),
+      problemasSugeridos30d: Number(o["problemas_sugeridos_30d"] ?? 0),
     };
   });
 

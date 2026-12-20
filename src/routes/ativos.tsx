@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AlocacoesLicenca, ImportarAtivos, RelacoesAtivo } from "@/views/ativos-cmdb";
 import { useEffect, useMemo, useState, type ComponentProps, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, HardDrive, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -190,9 +191,12 @@ function Ativos() {
       subtitle="Inventário de TI: equipamentos, software, licenças e contratos"
       actions={
         podeGerir ? (
-          <Button size="sm" className="gap-1.5" onClick={() => setCriando(true)}>
-            <Plus className="size-4" /> Novo ativo
-          </Button>
+          <div className="flex gap-2">
+            <ImportarAtivos />
+            <Button size="sm" className="gap-1.5" onClick={() => setCriando(true)}>
+              <Plus className="size-4" /> Novo ativo
+            </Button>
+          </div>
         ) : undefined
       }
     >
@@ -338,6 +342,9 @@ function Ativos() {
         podeGerir={podeGerir}
         onFechar={fechar}
         onEditar={() => setEditando(atual)}
+        todos={q.data?.ativos ?? []}
+        usuarios={(usuarios.data ?? []).map((u) => ({ id: u.id, nome: u.nome }))}
+        onAbrir={(id) => setSelecionado(id)}
       />
 
       {opcoes ? (
@@ -402,12 +409,18 @@ function DetalheAtivo({
   podeGerir,
   onFechar,
   onEditar,
+  todos,
+  usuarios,
+  onAbrir,
 }: {
   ativo: Ativo | null;
   nomes: Map<string, string>;
   podeGerir: boolean;
   onFechar: () => void;
   onEditar: () => void;
+  todos: Ativo[];
+  usuarios: { id: string; nome: string }[];
+  onAbrir: (id: string) => void;
 }) {
   const qc = useQueryClient();
   const [confirmando, setConfirmando] = useState(false);
@@ -522,6 +535,17 @@ function DetalheAtivo({
                   <p className="mt-1 whitespace-pre-line">{a.observacoes}</p>
                 </div>
               ) : null}
+
+              {a.tipo === "licenca" || a.tipo === "software" ? (
+                <AlocacoesLicenca
+                  ativo={a}
+                  todos={todos}
+                  usuarios={usuarios}
+                  podeGerir={podeGerir}
+                />
+              ) : null}
+
+              <RelacoesAtivo ativo={a} todos={todos} podeGerir={podeGerir} onAbrir={onAbrir} />
 
               <section className="space-y-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
