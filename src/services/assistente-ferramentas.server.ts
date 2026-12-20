@@ -235,29 +235,14 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
       execute: async ({ termos }) => {
         // Só letras, números e pontuação simples: nada de símbolos de código.
         if (!/^[\p{L}\p{N}\s.,\-/]+$/u.test(termos)) return { encontrados: 0, artigos: [] };
-        const { listarArtigos } = await import("@/repositories/artigos.repo");
-        const normal = (t: string) =>
-          t
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
-            .toLowerCase();
-        const palavras = normal(termos)
-          .split(/\s+/)
-          .filter((p) => p.length >= 3);
-        const artigos = (await listarArtigos())
-          .filter((a) => a.status === "publicado")
-          .map((a) => {
-            const texto = normal(`${a.titulo} ${a.resumo ?? ""} ${a.conteudo}`);
-            return { a, pontos: palavras.filter((p) => texto.includes(p)).length };
-          })
-          .filter((x) => x.pontos > 0)
-          .sort((x, y) => y.pontos - x.pontos)
-          .slice(0, 3);
+        const { sugerirArtigos } = await import("@/services/sugestao-artigos.server");
+        const artigos = await sugerirArtigos(termos);
         return {
           encontrados: artigos.length,
-          artigos: artigos.map(({ a }) => ({
+          artigos: artigos.map((a) => ({
             titulo: a.titulo,
-            resumo: a.resumo ?? a.conteudo.slice(0, 400),
+            resumo: a.resumo,
+            solucao: a.conteudo.slice(0, 1200),
             link: "/conhecimento",
           })),
         };

@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SeletorBusca } from "@/views/seletor-busca";
+import { SugestoesArtigos } from "@/views/sugestoes-artigos";
 import {
   Select,
   SelectContent,
@@ -385,6 +386,18 @@ function DialogoNovoChamado({
                 placeholder="O que aconteceu, desde quando e quantas pessoas foram afetadas"
               />
             </div>
+
+            {/* Problema é investigação da TI, não dúvida que um artigo resolve. */}
+            {tipo !== "problema" ? (
+              <SugestoesArtigos
+                texto={`${titulo} ${descricao}`}
+                onResolvido={() => {
+                  setTitulo("");
+                  setDescricao("");
+                  setOpen(false);
+                }}
+              />
+            ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
