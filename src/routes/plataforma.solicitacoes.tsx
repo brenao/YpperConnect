@@ -17,8 +17,19 @@ import {
 } from "@/components/ui/dialog";
 import { formatarDocumento } from "@/lib/documento";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   atualizarSolicitacaoFn,
+  liberarSolicitacaoFn,
+  planoSugerido,
+  usuariosSugeridos,
   listarSolicitacoesFn,
   NOME_FAIXA,
   NOME_MODULO,
@@ -61,7 +72,7 @@ function Solicitacoes() {
     <AppShell
       trilha="Plataforma"
       title="Solicitações de acesso"
-      subtitle="Empresas que pediram acesso. Fale com o contato e libere em Empresas."
+      subtitle="Empresas que pediram acesso. Fale com o contato e libere aqui mesmo."
     >
       <div className="mb-4 flex flex-wrap gap-2">
         {(["nova", "em_contato", "liberada", "recusada", "todas"] as const).map((f) => (
@@ -153,6 +164,116 @@ function Solicitacoes() {
   );
 }
 
+const PLANOS: [string, string][] = [
+  ["itsm_essencial", "ITSM Essencial"],
+  ["itsm_pro", "ITSM Pro"],
+  ["projetos_essencial", "Projetos Essencial"],
+  ["projetos_pro", "Projetos Pro"],
+  ["suite_essencial", "Suíte Essencial"],
+  ["suite_pro", "Suíte Pro"],
+];
+
+function sugerirSlug(nome: string): string {
+  return nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50);
+}
+
+/**
+ * Libera a solicitação sem redigitar nada: cria a empresa em teste de 14
+ * dias com o plano e os usuários escolhidos e envia o acesso ao contato.
+ */
+function Liberar({ s, aoLiberar }: { s: Solicitacao; aoLiberar: () => void }) {
+  const qc = useQueryClient();
+  const [slug, setSlug] = useState(sugerirSlug(s.empresa));
+  const [plano, setPlano] = useState(planoSugerido(s.modulo));
+  const [usuarios, setUsuarios] = useState(usuariosSugeridos(s.faixaUsuarios));
+  const liberar = useMutation({
+    mutationFn: () =>
+      liberarSolicitacaoFn({
+        data: { id: s.id, slug, plano: plano as "suite_pro", usuarios },
+      }),
+    onSuccess: async (r) => {
+      await qc.invalidateQueries({ queryKey: ["solicitacoes-acesso"] });
+      if (!r.emailEnviado && r.link) {
+        try {
+          await navigator.clipboard.writeText(r.link);
+        } catch {
+          /* sem área de transferência: o link segue em Reenviar acesso */
+        }
+        toast.warning("Empresa criada, mas o e-mail não foi enviado", {
+          description: "O link de acesso foi copiado. Envie ao contato ou use Reenviar acesso.",
+        });
+      } else {
+        toast.success("Acesso liberado", {
+          description: `Empresa em teste de 14 dias. E-mail enviado para ${s.email}.${r.cupomAplicado ? " Afiliado aplicado." : ""}`,
+        });
+      }
+      if (r.avisoPlano) toast.error("Ajuste o plano em Comercial", { description: r.avisoPlano });
+      aoLiberar();
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível liberar."),
+  });
+
+  return (
+    <div className="space-y-3 rounded-lg border border-success/40 bg-success/5 p-3">
+      <p className="text-sm font-medium">Liberar acesso</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1.5 sm:col-span-3">
+          <Label htmlFor="slug">Identificador</Label>
+          <Input
+            id="slug"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+          />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label>Plano</Label>
+          <Select value={plano} onValueChange={setPlano}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PLANOS.map(([v, r]) => (
+                <SelectItem key={v} value={v}>
+                  {r}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="usuarios">Usuários</Label>
+          <Input
+            id="usuarios"
+            type="number"
+            min={3}
+            value={usuarios}
+            onChange={(e) => setUsuarios(Math.max(3, Number(e.target.value) || 3))}
+          />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Cria a empresa com o CNPJ da solicitação, {s.nomeContato} como administrador e teste de 14
+        dias. O acesso vai por e-mail para {s.email}.
+        {s.cupom ? ` O cupom ${s.cupom} é aplicado se for de um afiliado.` : ""}
+      </p>
+      <Button
+        className="w-full"
+        disabled={liberar.isPending || slug.length < 3}
+        onClick={() => liberar.mutate()}
+      >
+        {liberar.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+        Liberar acesso
+      </Button>
+    </div>
+  );
+}
+
 function Detalhe({ s, aoFechar }: { s: Solicitacao; aoFechar: () => void }) {
   const qc = useQueryClient();
   const [situacao, setSituacao] = useState<SituacaoSolicitacao>(s.situacao);
@@ -183,7 +304,7 @@ function Detalhe({ s, aoFechar }: { s: Solicitacao; aoFechar: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => (o ? null : aoFechar())}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{s.empresa}</DialogTitle>
           <DialogDescription>
@@ -210,12 +331,14 @@ function Detalhe({ s, aoFechar }: { s: Solicitacao; aoFechar: () => void }) {
               <Phone className="size-4" /> {s.telefone}
             </a>
           ) : null}
-          <Link
-            to="/plataforma/empresas"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-secondary"
-          >
-            <Building2 className="size-4" /> Criar a empresa
-          </Link>
+          {s.situacao === "liberada" ? (
+            <Link
+              to="/plataforma/empresas"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm hover:bg-secondary"
+            >
+              <Building2 className="size-4" /> Ver empresas
+            </Link>
+          ) : null}
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
           {linhas.map(([k, v]) => (
@@ -225,6 +348,9 @@ function Detalhe({ s, aoFechar }: { s: Solicitacao; aoFechar: () => void }) {
             </div>
           ))}
         </dl>
+        {s.situacao !== "liberada" && s.situacao !== "recusada" ? (
+          <Liberar s={s} aoLiberar={aoFechar} />
+        ) : null}
         {s.mensagem ? (
           <p className="whitespace-pre-line rounded-md bg-secondary/50 p-3 text-sm">{s.mensagem}</p>
         ) : null}

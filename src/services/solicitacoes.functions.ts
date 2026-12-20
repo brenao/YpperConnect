@@ -229,4 +229,110 @@ export const atualizarSolicitacaoFn = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Plano sugerido pelo interesse da solicitação (o operador pode trocar). */
+export function planoSugerido(modulo: string | null): string {
+  if (modulo === "itsm") return "itsm_pro";
+  if (modulo === "projetos") return "projetos_pro";
+  return "suite_pro";
+}
+
+/** Usuários sugeridos pela faixa (mínimo 3). */
+export function usuariosSugeridos(faixa: string): number {
+  return { "3-10": 3, "11-25": 11, "26-50": 26, "51+": 51 }[faixa] ?? 3;
+}
+
+/**
+ * Libera a solicitação: cria a empresa (teste de 14 dias), ajusta plano e
+ * usuários, aplica o cupom de afiliado se existir, envia o acesso ao
+ * contato e marca a solicitação como liberada. Só o operador.
+ */
+export const liberarSolicitacaoFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        slug: z.string().trim().toLowerCase().min(3).max(60),
+        plano: z.enum([
+          "itsm_essencial",
+          "itsm_pro",
+          "projetos_essencial",
+          "projetos_pro",
+          "suite_essencial",
+          "suite_pro",
+        ]),
+        usuarios: z.number().int().min(3).max(10000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    const cliente = await sb();
+    const { data: s, error } = await cliente
+      .from("solicitacoes_acesso")
+      .select("empresa, cnpj, nome_contato, email, cupom, situacao, observacao")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!s) throw new Error("Solicitação não encontrada (ou você não é operador da plataforma).");
+    if (s.situacao === "liberada") throw new Error("Esta solicitação já foi liberada.");
+
+    const { getUsuarioAtual } = await import("@/services/current-user.server");
+    const ctx = await getUsuarioAtual();
+    const { criarEmpresa } = await import("@/repositories/empresas.repo");
+    const empresa = await criarEmpresa(ctx, {
+      nome: s.empresa as string,
+      slug: data.slug,
+      cnpj: s.cnpj as string,
+      adminNome: s.nome_contato as string,
+      adminEmail: s.email as string,
+    });
+
+    // Plano e usuários: a empresa nasce em teste; aqui só ajusta.
+    const { atualizarAssinatura } = await import("@/repositories/comercial.repo");
+    const ajuste = {
+      tenantId: empresa.id,
+      plano: data.plano,
+      ciclo: "mensal" as const,
+      usuarios: data.usuarios,
+      addonIa: false,
+      status: "teste",
+      cortesia: false,
+      periodoFim: null,
+    };
+    const cupom = ((s.cupom as string | null) ?? "").trim();
+    let cupomAplicado = false;
+    let avisoPlano: string | null = null;
+    try {
+      if (cupom) {
+        try {
+          await atualizarAssinatura(ctx, { ...ajuste, afiliadoCodigo: cupom });
+          cupomAplicado = true;
+        } catch {
+          await atualizarAssinatura(ctx, { ...ajuste, afiliadoCodigo: null });
+        }
+      } else {
+        await atualizarAssinatura(ctx, { ...ajuste, afiliadoCodigo: null });
+      }
+    } catch (e) {
+      // A empresa já existe e o acesso foi enviado: avisa e segue.
+      avisoPlano = e instanceof Error ? e.message : String(e);
+    }
+
+    const nota = `Liberada em ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}: ${data.plano}, ${data.usuarios} usuários${cupomAplicado ? `, afiliado ${cupom}` : ""}.`;
+    await cliente
+      .from("solicitacoes_acesso")
+      .update({
+        situacao: "liberada",
+        observacao: [s.observacao as string | null, nota].filter(Boolean).join("\n").slice(0, 2000),
+      })
+      .eq("id", data.id);
+
+    return {
+      tenantId: empresa.id,
+      link: empresa.link,
+      emailEnviado: empresa.emailEnviado,
+      cupomAplicado,
+      avisoPlano,
+    };
+  });
+
 export { NOME_FAIXA, NOME_MODULO };
