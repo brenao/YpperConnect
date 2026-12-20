@@ -34,6 +34,7 @@ import {
   ChevronDown,
   type LucideIcon,
   FolderKanban,
+  Handshake,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
@@ -439,6 +440,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const abaComercial = useRouterState({
+    select: (s) => (s.location.search as { aba?: string }).aba,
+  });
 
   // Com o menu rolável, a página atual fica à vista ao abrir a tela.
   const navRef = useRef<HTMLElement>(null);
@@ -648,13 +652,26 @@ export function AppShell({
                 to="/plataforma/comercial"
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-                  pathname.startsWith("/plataforma/comercial")
+                  pathname.startsWith("/plataforma/comercial") && abaComercial !== "afiliados"
                     ? "bg-sidebar-accent text-sidebar-primary"
                     : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                 )}
               >
                 <CreditCard className="size-4" />
                 Comercial
+              </Link>
+              <Link
+                to="/plataforma/comercial"
+                search={{ aba: "afiliados" }}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                  pathname.startsWith("/plataforma/comercial") && abaComercial === "afiliados"
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                )}
+              >
+                <Handshake className="size-4" />
+                Afiliados
               </Link>
               <Link
                 to="/plataforma/incidentes"

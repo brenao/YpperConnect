@@ -46,8 +46,14 @@ import type {
 } from "@/repositories/comercial.repo";
 import { CLASSE_LINHA_EDITAVEL, linhaEditavel } from "@/lib/linha-editavel";
 
+type Aba = "assinaturas" | "afiliados" | "parametros";
+const ABAS: Aba[] = ["assinaturas", "afiliados", "parametros"];
+
 export const Route = createFileRoute("/plataforma/comercial")({
   head: () => ({ meta: [{ title: "Comercial · Plataforma · BeagleOne" }] }),
+  // ?aba=afiliados abre direto em Afiliados (item próprio no menu Plataforma).
+  validateSearch: (s: Record<string, unknown>): { aba?: Aba } =>
+    ABAS.includes(s["aba"] as Aba) ? { aba: s["aba"] as Aba } : {},
   component: Comercial,
 });
 
@@ -676,6 +682,8 @@ function AbaParametros({ atual }: { atual: ParametrosComerciais }) {
 
 function Comercial() {
   const qc = useQueryClient();
+  const { aba = "assinaturas" } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
   const operador = sessao.data?.adminPlataforma === true;
   const painel = useQuery({
@@ -738,7 +746,12 @@ function Comercial() {
             <Kpi label="Comissões a pagar" valor={reais(aPagar)} />
           </div>
 
-          <Tabs defaultValue="assinaturas">
+          <Tabs
+            value={aba}
+            onValueChange={(v) =>
+              void navigate({ search: v === "assinaturas" ? {} : { aba: v as Aba }, replace: true })
+            }
+          >
             <TabsList>
               <TabsTrigger value="assinaturas">Assinaturas</TabsTrigger>
               <TabsTrigger value="afiliados">Afiliados e comissões</TabsTrigger>
