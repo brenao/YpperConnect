@@ -49,6 +49,7 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
   );
   const [addonIa, setAddonIa] = useState(atual.ia);
   const [documento, setDocumento] = useState("");
+  const [forma, setForma] = useState<"pix" | "cartao">("pix");
   const [pedirDocumento, setPedirDocumento] = useState(false);
 
   const escolhido = planos.data?.planos.find((p) => p.codigo === plano) ?? null;
@@ -58,9 +59,10 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
       ciclo,
       usuarios,
       addonIa: addonIa && !escolhido?.iaIncluida,
+      forma,
       documento: documento.replace(/\D/g, "") || null,
     }),
-    [plano, ciclo, usuarios, addonIa, documento, escolhido],
+    [plano, ciclo, usuarios, addonIa, forma, documento, escolhido],
   );
 
   // Preço do servidor, com uma pequena espera enquanto a pessoa digita.
@@ -213,6 +215,38 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
               Incluir o add-on de IA (assistente e instrutor de projetos)
             </label>
           ) : null}
+          <div className="space-y-1 sm:col-span-2">
+            <Label>Forma de pagamento</Label>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Forma de pagamento">
+              {(
+                [
+                  ["pix", "Pix"],
+                  ["cartao", "Cartão de crédito"],
+                ] as const
+              ).map(([valor, rotulo]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={forma === valor}
+                  onClick={() => setForma(valor)}
+                  className={cn(
+                    "rounded-md border px-3 py-1.5 text-sm transition-colors",
+                    forma === valor
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border text-muted-foreground hover:bg-secondary/60",
+                  )}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              {forma === "cartao"
+                ? "Você informa o cartão na primeira cobrança; as próximas são debitadas automaticamente."
+                : "A cada ciclo chega por e-mail a cobrança Pix, com QR Code e copia e cola."}
+            </p>
+          </div>
           {pedirDocumento ? (
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="troca-doc">CPF ou CNPJ para a cobrança</Label>

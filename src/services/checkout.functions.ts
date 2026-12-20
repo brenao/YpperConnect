@@ -55,6 +55,7 @@ const PedidoTroca = z.object({
   ciclo: z.enum(["mensal", "anual"]),
   usuarios: z.number().int().min(1).max(9999),
   addonIa: z.boolean(),
+  forma: z.enum(["pix", "cartao"]).default("pix"),
   documento: z
     .string()
     .max(20)

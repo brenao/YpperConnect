@@ -1,3 +1,6 @@
+/** Formas de pagamento aceitas nas assinaturas (sem boleto). */
+export type FormaPagamento = "pix" | "cartao";
+
 /**
  * Contrato do gateway de pagamento. SOMENTE SERVIDOR.
  *
@@ -41,6 +44,8 @@ export interface GatewayPagamento {
   criarCliente(d: { nome: string; email: string; cpfCnpj: string }): Promise<string>;
   criarAssinatura(d: {
     cliente: string;
+    /** Pix ou cartão de crédito. Boleto não é oferecido. Padrão: Pix. */
+    forma?: FormaPagamento | undefined;
     valorCentavos: number;
     ciclo: "mensal" | "anual";
     primeiroVencimento: string;
@@ -57,6 +62,8 @@ export interface GatewayPagamento {
     d: { valorCentavos: number; split: SplitGateway | null },
   ): Promise<void>;
   cancelarAssinatura(id: string): Promise<void>;
+  /** Troca a forma de pagamento das próximas cobranças (e das pendentes). */
+  alterarFormaPagamento(id: string, forma: FormaPagamento): Promise<void>;
   /** A requisição veio mesmo do gateway? */
   webhookAutentico(headers: Headers): boolean;
   /** Evento do gateway no formato comum, ou null se não interessa. */

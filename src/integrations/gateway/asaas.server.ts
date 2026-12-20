@@ -1,4 +1,12 @@
-import type { EventoPagamento, GatewayPagamento, TipoEventoPagamento } from "./tipos";
+import type {
+  EventoPagamento,
+  FormaPagamento,
+  GatewayPagamento,
+  TipoEventoPagamento,
+} from "./tipos";
+
+/** Só Pix e cartão de crédito: boleto não é oferecido aos clientes. */
+const TIPO_COBRANCA: Record<FormaPagamento, string> = { pix: "PIX", cartao: "CREDIT_CARD" };
 
 /**
  * Adaptador do Asaas (API v3). SOMENTE SERVIDOR.
@@ -79,8 +87,8 @@ export const asaas: GatewayPagamento = {
   async criarAssinatura(d) {
     const r = await chamar<{ id: string }>("POST", "/subscriptions", {
       customer: d.cliente,
-      // O cliente escolhe Pix, boleto ou cartão na página da cobrança.
-      billingType: "UNDEFINED",
+      // Pix ou cartão de crédito, escolhido na contratação. Nunca boleto.
+      billingType: TIPO_COBRANCA[d.forma ?? "pix"],
       value: Math.round(d.valorCentavos) / 100,
       nextDueDate: d.primeiroVencimento,
       cycle: d.ciclo === "anual" ? "YEARLY" : "MONTHLY",
@@ -97,6 +105,13 @@ export const asaas: GatewayPagamento = {
       value: Math.round(d.valorCentavos) / 100,
       // Lista vazia desliga o split nas próximas cobranças.
       split: d.split ? [{ walletId: d.split.carteira, percentualValue: d.split.pct }] : [],
+      updatePendingPayments: true,
+    });
+  },
+
+  async alterarFormaPagamento(id, forma) {
+    await chamar("PUT", `/subscriptions/${encodeURIComponent(id)}`, {
+      billingType: TIPO_COBRANCA[forma],
       updatePendingPayments: true,
     });
   },

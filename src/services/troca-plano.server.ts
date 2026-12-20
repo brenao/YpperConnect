@@ -24,6 +24,8 @@ export interface PedidoTroca {
   ciclo: "mensal" | "anual";
   usuarios: number;
   addonIa: boolean;
+  /** Pix ou cartão de crédito (sem boleto). */
+  forma: "pix" | "cartao";
   documento: string | null;
 }
 
@@ -118,12 +120,20 @@ export async function aplicarTroca(
     });
     nova = await GATEWAY.criarAssinatura({
       cliente,
+      forma: d.forma,
       valorCentavos: Number(r["valor_ciclo_centavos"]),
       ciclo: d.ciclo,
       primeiroVencimento: vencimento,
       descricao: `BeagleOne · ${String(r["plano_nome"])} · ${d.usuarios} usuários`,
       referencia: ctx.tenantId,
     });
+  }
+
+  // Mesma assinatura: só a forma de pagamento pode ter mudado.
+  if (GATEWAY.configurado() && !precisaNova && antiga) {
+    await GATEWAY.alterarFormaPagamento(antiga, d.forma).catch((e: unknown) =>
+      console.error("Asaas recusou a troca da forma de pagamento:", e),
+    );
   }
 
   try {
