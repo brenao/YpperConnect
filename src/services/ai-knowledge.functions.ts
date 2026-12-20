@@ -20,6 +20,8 @@ export type GeneratedArticle = z.infer<typeof ArticleSchema>;
 export const generateKnowledgeArticle = createServerFn({ method: "POST" })
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<GeneratedArticle> => {
+    const { iaAutorizada, registrarUsoIa } = await import("@/services/ia-cota.server");
+    const ctx = await iaAutorizada();
     const gateway = createAiProvider({ structuredOutputs: true });
 
     const prompt = `Você é um analista de TI que escreve artigos de base de conhecimento (ITIL) padronizados.
@@ -34,11 +36,12 @@ Regras:
 - Português do Brasil, objetivo, sem markdown.`;
 
     try {
-      const { output } = await generateText({
+      const { output, totalUsage } = await generateText({
         model: gateway(AI_MODEL),
         output: Output.object({ schema: ArticleSchema }),
         prompt,
       });
+      await registrarUsoIa(ctx, "conhecimento", totalUsage);
       return {
         titulo: output.titulo.slice(0, 120),
         categoria: output.categoria.slice(0, 40),

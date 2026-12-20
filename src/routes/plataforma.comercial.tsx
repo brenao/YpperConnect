@@ -29,6 +29,8 @@ import { DialogLink } from "@/views/dialog-link";
 import { documentoValido, formatarDocumento } from "@/lib/documento";
 import {
   atualizarAfiliadoFn,
+  definirCotaIaFn,
+  situacaoIaEmpresaFn,
   agendarCancelamentoFn,
   atualizarAssinaturaFn,
   salvarParametrosFn,
@@ -225,6 +227,7 @@ function DialogAssinatura({
             Cortesia (sem cobrança)
           </label>
         </div>
+        <CotaIa tenantId={linha.tenantId} />
         <div className="rounded-lg border border-border p-3 text-sm">
           {linha.encerraEm ? (
             <p className="text-muted-foreground">
@@ -270,6 +273,58 @@ function DialogAssinatura({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Cota mensal de IA da empresa: uso no mês e ajuste pelo operador. */
+function CotaIa({ tenantId }: { tenantId: string }) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["situacao-ia", tenantId],
+    queryFn: () => situacaoIaEmpresaFn({ data: { tenantId } }),
+  });
+  const [cota, setCota] = useState<number | null>(null);
+  const valor = cota ?? q.data?.cota ?? 0;
+  const salvar = useMutation({
+    mutationFn: () => definirCotaIaFn({ data: { tenantId, cota: valor } }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["situacao-ia", tenantId] });
+      setCota(null);
+      toast.success("Cota de IA atualizada");
+    },
+    onError: erro,
+  });
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-border p-3 text-sm">
+      <div className="space-y-1">
+        <Label htmlFor={`cota-ia-${tenantId}`}>Cota de IA por mês</Label>
+        <Input
+          id={`cota-ia-${tenantId}`}
+          type="number"
+          min={0}
+          max={100000}
+          className="h-8 w-32"
+          value={valor}
+          onChange={(e) => setCota(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {q.data
+          ? `${q.data.usadas} de ${q.data.cota} usos neste mês · renova em ${q.data.renovaEm.split("-").reverse().join("/")}`
+          : q.isError
+            ? "Não foi possível ler o uso."
+            : "Carregando uso..."}
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={cota === null || cota === q.data?.cota || salvar.isPending}
+        onClick={() => salvar.mutate()}
+      >
+        Salvar cota
+      </Button>
+    </div>
   );
 }
 

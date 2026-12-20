@@ -41,6 +41,8 @@ export type CoachResult = z.infer<typeof CoachSchema>;
 export const evaluateProjectPlan = createServerFn({ method: "POST" })
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<CoachResult> => {
+    const { iaAutorizada, registrarUsoIa } = await import("@/services/ia-cota.server");
+    const ctx = await iaAutorizada();
     const gateway = createAiProvider({ structuredOutputs: true });
 
     const prompt = `Você é um instrutor de gerenciamento de projetos baseado nas boas práticas do PMI (PMBOK) e em técnicas de cronograma (WBS, CPM, marcos, estimativas).
@@ -66,11 +68,12 @@ Dados do projeto:
 ${data.resumo}`;
 
     try {
-      const { output } = await generateText({
+      const { output, totalUsage } = await generateText({
         model: gateway(AI_MODEL),
         output: Output.object({ schema: CoachSchema }),
         prompt,
       });
+      await registrarUsoIa(ctx, "instrutor", totalUsage);
       return {
         ...output,
         nota: Math.max(0, Math.min(100, Math.round(output.nota))),

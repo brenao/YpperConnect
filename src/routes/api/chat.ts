@@ -217,11 +217,21 @@ export const Route = createFileRoute("/api/chat")({
           const { ferramentasDoAssistente } =
             await import("@/services/assistente-ferramentas.server");
           const ctx = await getUsuarioAtual();
+          const { cotaEsgotada, registrarUsoIa } = await import("@/services/ia-cota.server");
+          const semCota = await cotaEsgotada(ctx);
+          if (semCota) {
+            console.info("[assistente] cota de IA esgotada");
+            return respostaPronta(semCota, messages as UIMessage[]);
+          }
           const tools = ferramentasDoAssistente(ctx);
           const result = streamText({
             model: gateway(AI_MODEL),
             tools,
             stopWhen: stepCountIs(5),
+            // Uma conversa respondida conta como um uso, com os tokens de todas as etapas.
+            onEnd: async ({ totalUsage }) => {
+              await registrarUsoIa(ctx, "assistente", totalUsage);
+            },
             // Modelos com raciocínio não aceitam ferramentas no endpoint de chat
             // com reasoning_effort ligado; "none" também deixa a resposta mais
             // rápida e barata. Endpoints que não conhecem o campo o ignoram.

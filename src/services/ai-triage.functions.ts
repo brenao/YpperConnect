@@ -25,6 +25,8 @@ export type TicketDraft = z.infer<typeof DraftSchema>;
 export const draftTicketFromConversation = createServerFn({ method: "POST" })
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<TicketDraft> => {
+    const { iaAutorizada, registrarUsoIa } = await import("@/services/ia-cota.server");
+    const ctx = await iaAutorizada();
     const gateway = createAiProvider({ structuredOutputs: true });
 
     const prompt = `Estruture um registro de atendimento de TI (ITIL) a partir da conversa abaixo.
@@ -46,11 +48,12 @@ Conversa:
 ${data.conversa}`;
 
     try {
-      const { output } = await generateText({
+      const { output, totalUsage } = await generateText({
         model: gateway(AI_MODEL),
         output: Output.object({ schema: DraftSchema }),
         prompt,
       });
+      await registrarUsoIa(ctx, "triagem", totalUsage);
       return {
         ...output,
         titulo: output.titulo.slice(0, 90),

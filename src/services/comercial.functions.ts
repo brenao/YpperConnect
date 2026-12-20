@@ -145,3 +145,37 @@ export const atualizarAfiliadoFn = createServerFn({ method: "POST" })
     await (await repo()).atualizarAfiliado(await ctx(), data);
     return { ok: true };
   });
+
+/** Uso de IA no mês de uma empresa (operador). */
+export const situacaoIaEmpresaFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ tenantId: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const c = await ctx();
+    if (!c.adminPlataforma) throw new Error("Só operadores da plataforma.");
+    const { situacaoIa } = await import("@/services/ia-cota.server");
+    return situacaoIa(data.tenantId);
+  });
+
+/** Cota mensal de IA de uma empresa (operador). */
+export const definirCotaIaFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z.object({ tenantId: z.string(), cota: z.number().int().min(0).max(100000) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const c = await ctx();
+    if (!c.adminPlataforma) throw new Error("Só operadores da plataforma.");
+    const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+    const { error } = await getSupabaseServerClient().rpc("definir_cota_ia", {
+      p_tenant: data.tenantId,
+      p_cota: data.cota,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Uso de IA no mês da empresa em que a pessoa está (tela Assinatura). */
+export const minhaSituacaoIaFn = createServerFn({ method: "GET" }).handler(async () => {
+  const c = await ctx();
+  const { situacaoIa } = await import("@/services/ia-cota.server");
+  return situacaoIa(c.tenantId);
+});

@@ -6,6 +6,19 @@ import { Badge } from "@/components/ui/badge";
 import { sessaoFn } from "@/services/sessao.functions";
 import { nomeRecursoPro, PRO_INCLUI, type SituacaoPlano } from "@/models/plano";
 import { TrocaPlano } from "@/views/troca-plano";
+import { minhaSituacaoIaFn } from "@/services/comercial.functions";
+
+/** Uso de IA no mês: X de Y, com a data de renovação. */
+function UsoIa() {
+  const q = useQuery({ queryKey: ["minha-situacao-ia"], queryFn: () => minhaSituacaoIaFn() });
+  if (!q.data) return null;
+  const { usadas, cota, renovaEm } = q.data;
+  return (
+    <p className={`mt-1 text-xs ${usadas >= cota ? "text-destructive" : "text-muted-foreground"}`}>
+      IA: {usadas} de {cota} usos neste mês · renova em {renovaEm.split("-").reverse().join("/")}
+    </p>
+  );
+}
 
 export const Route = createFileRoute("/assinatura")({
   head: () => ({ meta: [{ title: "Assinatura · BeagleOne" }] }),
@@ -133,6 +146,7 @@ function Assinatura() {
                   .filter(Boolean)
                   .join(" · ") || "—"}
               </p>
+              {p.ia ? <UsoIa /> : null}
             </div>
             <div>
               <p className="text-xs uppercase tracking-wide text-muted-foreground">

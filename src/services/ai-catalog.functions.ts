@@ -26,6 +26,8 @@ export type GeneratedCatalog = z.infer<typeof CatalogSchema>;
 export const suggestCatalogServices = createServerFn({ method: "POST" })
   .validator((data: unknown) => Input.parse(data))
   .handler(async ({ data }): Promise<GeneratedCatalog> => {
+    const { iaAutorizada, registrarUsoIa } = await import("@/services/ia-cota.server");
+    const ctx = await iaAutorizada();
     const gateway = createAiProvider({ structuredOutputs: true });
 
     const prompt = `Você estrutura catálogos de serviços de TI segundo ITIL.
@@ -46,11 +48,12 @@ Regras:
 - Português do Brasil.`;
 
     try {
-      const { output } = await generateText({
+      const { output, totalUsage } = await generateText({
         model: gateway(AI_MODEL),
         output: Output.object({ schema: CatalogSchema }),
         prompt,
       });
+      await registrarUsoIa(ctx, "catalogo", totalUsage);
       return { servicos: output.servicos.slice(0, 6) };
     } catch (error) {
       if (NoObjectGeneratedError.isInstance(error)) {
