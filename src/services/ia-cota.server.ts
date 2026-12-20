@@ -7,7 +7,16 @@ import type { ContextoUsuario } from "@/services/current-user.server";
  * Respostas prontas (barreira) não passam por aqui e não contam.
  */
 export type RecursoIa =
-  "assistente" | "instrutor" | "triagem" | "catalogo" | "conhecimento" | "outro";
+  | "assistente"
+  | "instrutor"
+  | "triagem"
+  | "catalogo"
+  | "conhecimento"
+  | "atendimento"
+  | "problemas"
+  | "projetos"
+  | "diretoria"
+  | "outro";
 
 export interface SituacaoIa {
   cota: number;

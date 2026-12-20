@@ -45,6 +45,7 @@ import { diretoriaFn, portfolioFn } from "@/services/indicadores.functions";
 import { useConfiguracaoProjetos } from "@/views/use-configuracao-projetos";
 import { sessaoFn } from "@/services/sessao.functions";
 import { cn } from "@/lib/utils";
+import { MetricasIaEmpresa, ResumoExecutivoIa } from "@/views/ia-diretoria";
 import { SEMAFORO_CLASSE, semaforoIndice, valorAgregado } from "@/services/projeto-metricas";
 
 export const Route = createFileRoute("/diretoria")({
@@ -310,6 +311,8 @@ function Diretoria() {
 
             {/* ----------------------------------------------------- resumo */}
             <TabsContent value="resumo" className="mt-4 space-y-4">
+              {sessao.data?.plano?.ia === true ? <ResumoExecutivoIa /> : null}
+              {sessao.data?.admin ? <MetricasIaEmpresa /> : null}
               {temItsm ? (
                 <Panel
                   title="Atendimento e ITIL"

@@ -10,6 +10,7 @@
  * fato executa.
  */
 
+import { GeradorWbs } from "@/views/gerador-wbs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -542,6 +543,12 @@ export function ProjectTasks({
                   tarefa no cronograma —, e quem monta um plano grande
                   prefere trazer pronto a digitar trinta linhas. */}
               <DialogoImportarCsv projetoId={projeto.id} temTarefas={wbs.length > 0} />
+              <GeradorWbs
+                projetoId={projeto.id}
+                projetoNome={projeto.nome}
+                objetivo={projeto.objetivo ?? null}
+                inicio={projeto.inicio}
+              />
               <Divisor />
             </>
           ) : null}

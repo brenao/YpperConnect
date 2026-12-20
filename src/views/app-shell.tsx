@@ -35,6 +35,7 @@ import {
   type LucideIcon,
   FolderKanban,
   Handshake,
+  LifeBuoy,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
@@ -704,6 +705,14 @@ export function AppShell({
           </div>
           <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
             {actions}
+            <Link
+              to="/ajuda"
+              title="Central de ajuda"
+              aria-label="Central de ajuda"
+              className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
+            >
+              <LifeBuoy className="size-4" />
+            </Link>
             {usuario.data ? (
               <BotaoApresentacao
                 nome={usuario.data.nome}

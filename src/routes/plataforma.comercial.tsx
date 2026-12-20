@@ -31,6 +31,7 @@ import {
   atualizarAfiliadoFn,
   definirCotaIaFn,
   situacaoIaEmpresaFn,
+  metricasIaFn,
   agendarCancelamentoFn,
   atualizarAssinaturaFn,
   salvarParametrosFn,
@@ -283,6 +284,11 @@ function CotaIa({ tenantId }: { tenantId: string }) {
     queryKey: ["situacao-ia", tenantId],
     queryFn: () => situacaoIaEmpresaFn({ data: { tenantId } }),
   });
+  const m = useQuery({
+    queryKey: ["metricas-ia", tenantId],
+    queryFn: () => metricasIaFn({ data: { tenantId } }),
+    retry: false,
+  });
   const [cota, setCota] = useState<number | null>(null);
   const valor = cota ?? q.data?.cota ?? 0;
   const salvar = useMutation({
@@ -310,7 +316,10 @@ function CotaIa({ tenantId }: { tenantId: string }) {
       </div>
       <p className="text-xs text-muted-foreground">
         {q.data
-          ? `${q.data.usadas} de ${q.data.cota} usos neste mês · renova em ${q.data.renovaEm.split("-").reverse().join("/")}`
+          ? `${q.data.usadas} de ${q.data.cota} usos neste mês · renova em ${q.data.renovaEm.split("-").reverse().join("/")}` +
+            (m.data
+              ? ` · custo estimado US$ ${m.data.custoUsd.toFixed(2)} (${(m.data.tokensEntrada + m.data.tokensSaida).toLocaleString("pt-BR")} tokens)`
+              : "")
           : q.isError
             ? "Não foi possível ler o uso."
             : "Carregando uso..."}

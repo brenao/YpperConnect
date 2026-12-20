@@ -179,3 +179,47 @@ export const minhaSituacaoIaFn = createServerFn({ method: "GET" }).handler(async
   const { situacaoIa } = await import("@/services/ia-cota.server");
   return situacaoIa(c.tenantId);
 });
+
+export interface MetricasIa {
+  usos: number;
+  tokensEntrada: number;
+  tokensSaida: number;
+  /** Custo estimado no mês, em dólares, pelo preço do modelo configurado. */
+  custoUsd: number;
+  porRecurso: Record<string, number>;
+  evitados30d: number;
+  abertos30d: number;
+}
+
+// gpt-6-luna: US$ 0,10 por milhão de tokens de entrada e US$ 0,50 de saída.
+const PRECO_ENTRADA_USD = 0.1 / 1_000_000;
+const PRECO_SAIDA_USD = 0.5 / 1_000_000;
+
+/**
+ * Métricas de IA no mês: usos, tokens, custo estimado e chamados evitados.
+ * Sem tenantId: a empresa atual (administrador). Com tenantId: operador.
+ */
+export const metricasIaFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ tenantId: z.string().optional() }).parse(d ?? {}))
+  .handler(async ({ data }): Promise<MetricasIa> => {
+    const c = await ctx();
+    if (data.tenantId && !c.adminPlataforma) throw new Error("Só operadores da plataforma.");
+    const { getSupabaseServerClient } = await import("@/integrations/supabase/server");
+    const { data: r, error } = await getSupabaseServerClient().rpc("metricas_ia", {
+      p_tenant: data.tenantId ?? c.tenantId,
+    });
+    if (error) throw new Error(error.message);
+    const o = (r ?? {}) as Record<string, unknown>;
+    const entrada = Number(o["tokens_entrada"] ?? 0);
+    const saida = Number(o["tokens_saida"] ?? 0);
+    const por = (o["por_recurso"] ?? {}) as Record<string, unknown>;
+    return {
+      usos: Number(o["usos"] ?? 0),
+      tokensEntrada: entrada,
+      tokensSaida: saida,
+      custoUsd: entrada * PRECO_ENTRADA_USD + saida * PRECO_SAIDA_USD,
+      porRecurso: Object.fromEntries(Object.entries(por).map(([k, v]) => [k, Number(v)])),
+      evitados30d: Number(o["evitados_30d"] ?? 0),
+      abertos30d: Number(o["abertos_30d"] ?? 0),
+    };
+  });

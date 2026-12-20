@@ -226,6 +226,25 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
       },
     }),
 
+    consultarGuia: tool({
+      description:
+        "Consulta o guia de uso do BeagleOne (como fazer algo no sistema, onde fica cada tela). Use para dúvidas de uso, como 'como reenvio um convite?' ou 'onde salvo a baseline?'.",
+      inputSchema: z.object({
+        assunto: z.string().min(3).max(120).describe("A dúvida de uso, em poucas palavras"),
+      }),
+      execute: async ({ assunto }) => {
+        const { buscarNoGuia } = await import("@/models/guia-beagleone");
+        const secoes = buscarNoGuia(assunto, 3).filter(
+          (s) =>
+            s.publico === "todos" || ctx.admin || (s.publico === "ti" && ctx.equipeId !== null),
+        );
+        return {
+          secoes: secoes.map((s) => ({ titulo: s.titulo, texto: s.texto })),
+          maisAjuda: "/ajuda",
+        };
+      },
+    }),
+
     buscarArtigos: tool({
       description:
         "Procura artigos publicados na base de conhecimento da empresa. Use antes de propor um chamado, quando houver uma solução conhecida.",

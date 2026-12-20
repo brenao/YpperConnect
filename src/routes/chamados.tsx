@@ -3,6 +3,9 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, SearchCode, Sparkles, Server, Filter, X, Loader2, History } from "lucide-react";
 import { toast } from "sonner";
+import { sessaoFn } from "@/services/sessao.functions";
+import { sugerirSolucaoFn } from "@/services/ai-atendimento.functions";
+import { agruparIncidentesFn } from "@/services/ai-problemas.functions";
 import { AppShell } from "@/views/app-shell";
 import { PriorityBadge, SlaPill, StatusBadge, TypeBadge } from "@/views/badges";
 import { SlaPanel } from "@/views/sla-panel";
@@ -185,6 +188,22 @@ function Chamados() {
 
   const [q, setQ] = useState("");
   const [encerramento, setEncerramento] = useState("");
+  const sessaoIa = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
+  const temIa = sessaoIa.data?.plano?.ia === true;
+  const agrupar = useMutation({
+    mutationFn: () => agruparIncidentesFn(),
+    onError: (e: Error) => toast.error("Não foi possível analisar", { description: e.message }),
+  });
+  const sugerir = useMutation({
+    mutationFn: (chamadoId: string) => sugerirSolucaoFn({ data: { chamadoId } }),
+    onSuccess: (r) => {
+      setEncerramento(r.solucao);
+      toast.success("Sugestão pronta: revise antes de salvar", {
+        description: r.fontes.length ? `Baseada em: ${r.fontes.join(", ")}` : undefined,
+      });
+    },
+    onError: (e: Error) => toast.error("Não foi possível sugerir", { description: e.message }),
+  });
   const [tipo, setTipo] = useState<string>("todos");
   const [status, setStatus] = useState<string>("todos");
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -332,12 +351,24 @@ function Chamados() {
       .map(([chave, lista]) => ({ chave, lista }));
   }, [chamados]);
 
-  async function abrirProblema(chave: string, lista: Chamado[]) {
+  async function abrirProblema(
+    chave: string,
+    lista: {
+      id: string;
+      codigo: string;
+      categoriaId?: string | null;
+      servicoId?: string | null;
+      sistemaId?: string | null;
+    }[],
+    causa?: string,
+  ) {
     const base = lista[0]!;
     try {
       const p = await criar.mutateAsync({
         titulo: `Investigação de causa raiz — ${chave}`.slice(0, 300),
-        descricao: `Criado a partir da recorrência de ${lista.length} incidentes em ${chave}. Incidentes relacionados: ${lista.map((c) => c.codigo).join(", ")}.`,
+        descricao:
+          `Criado a partir da recorrência de ${lista.length} incidentes. Incidentes relacionados: ${lista.map((c) => c.codigo).join(", ")}.` +
+          (causa ? `\n\nCausa provável (sugestão da IA, a confirmar): ${causa}` : ""),
         tipo: "problema",
         categoriaId: base.categoriaId,
         servicoId: base.servicoId,
@@ -345,12 +376,9 @@ function Chamados() {
         impacto: "alto",
         urgencia: "media",
         origem: "ia",
+        // O problema nasce ligado aos incidentes (criar_problema vincula e registra o histórico).
+        incidentes: lista.map((c) => c.id),
       });
-
-      // Vincula em sequência: cada update grava sua própria linha de histórico.
-      for (const c of lista) {
-        await atualizar.mutateAsync({ id: c.id, problemaVinculadoId: p.id });
-      }
 
       qc.invalidateQueries({ queryKey: ["chamados"] });
       qc.invalidateQueries({ queryKey: ["problemas"] });
@@ -431,6 +459,68 @@ function Chamados() {
         {chamadosQuery.error ? (
           <div className="panel border-destructive/40 p-4 text-sm text-destructive">
             Não foi possível carregar os chamados: {String(chamadosQuery.error)}
+          </div>
+        ) : null}
+
+        {isTi && temIa ? (
+          <div className="panel space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <Sparkles className="size-4 text-primary" /> Incidentes com a mesma causa
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                disabled={agrupar.isPending}
+                onClick={() => agrupar.mutate()}
+              >
+                {agrupar.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {agrupar.data ? "Analisar de novo" : "Analisar com IA"}
+              </Button>
+            </div>
+            {!agrupar.data && !agrupar.isPending ? (
+              <p className="text-xs text-muted-foreground">
+                A IA lê os incidentes abertos dos últimos 90 dias sem problema vinculado e agrupa os
+                que parecem ter a mesma causa raiz. Você revisa e decide se cria o problema.
+              </p>
+            ) : null}
+            {agrupar.data && agrupar.data.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Nenhum grupo de incidentes com a mesma causa foi encontrado.
+              </p>
+            ) : null}
+            {(agrupar.data ?? []).map((g) => (
+              <div
+                key={g.titulo}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3"
+              >
+                <span className="min-w-0 text-sm">
+                  <strong>{g.titulo}</strong> · {g.incidentes.length} incidentes (
+                  {g.incidentes.map((i) => i.codigo).join(", ")})
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    Causa provável: {g.causaProvavel}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={criar.isPending}
+                  onClick={() => {
+                    const lista = g.incidentes
+                      .map((i) => chamados.find((c) => c.id === i.id))
+                      .filter((c): c is Chamado => !!c);
+                    void abrirProblema(
+                      g.titulo,
+                      lista.length >= 2 ? lista : g.incidentes,
+                      g.causaProvavel,
+                    ).then(() => agrupar.reset());
+                  }}
+                >
+                  Criar problema
+                </Button>
+              </div>
+            ))}
           </div>
         ) : null}
 
@@ -938,9 +1028,29 @@ function Chamados() {
                     </div>
 
                     <div className="space-y-2">
-                      <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                        Descrição para encerramento
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                          Descrição para encerramento
+                        </p>
+                        {temIa && atual.status !== "fechado" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 gap-1.5 text-xs text-primary"
+                            disabled={sugerir.isPending}
+                            onClick={() => sugerir.mutate(atual.id)}
+                            title="Sugere a solução com base no chamado, nos artigos e em chamados parecidos"
+                          >
+                            {sugerir.isPending ? (
+                              <Loader2 className="size-3.5 animate-spin" />
+                            ) : (
+                              <Sparkles className="size-3.5" />
+                            )}
+                            Sugerir com IA
+                          </Button>
+                        ) : null}
+                      </div>
                       <Textarea
                         rows={3}
                         maxLength={1000}

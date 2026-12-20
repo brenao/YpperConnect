@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AfiliadoRouteImport } from './routes/afiliado'
+import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AssistenteRouteImport } from './routes/assistente'
 import { Route as AtivosRouteImport } from './routes/ativos'
@@ -72,6 +73,11 @@ const IndexRoute = IndexRouteImport.update({
 const AfiliadoRoute = AfiliadoRouteImport.update({
   id: '/afiliado',
   path: '/afiliado',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AjudaRoute = AjudaRouteImport.update({
+  id: '/ajuda',
+  path: '/ajuda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssinaturaRoute = AssinaturaRouteImport.update({
@@ -343,6 +349,7 @@ const PlataformaEmpresaIdRoute = PlataformaEmpresaIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/afiliado': typeof AfiliadoRoute
+  '/ajuda': typeof AjudaRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
   '/ativos': typeof AtivosRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/afiliado': typeof AfiliadoRoute
+  '/ajuda': typeof AjudaRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
   '/ativos': typeof AtivosRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/afiliado': typeof AfiliadoRoute
+  '/ajuda': typeof AjudaRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
   '/ativos': typeof AtivosRoute
@@ -514,6 +523,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/afiliado'
+    | '/ajuda'
     | '/assinatura'
     | '/assistente'
     | '/ativos'
@@ -570,6 +580,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/afiliado'
+    | '/ajuda'
     | '/assinatura'
     | '/assistente'
     | '/ativos'
@@ -626,6 +637,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/afiliado'
+    | '/ajuda'
     | '/assinatura'
     | '/assistente'
     | '/ativos'
@@ -683,6 +695,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AfiliadoRoute: typeof AfiliadoRoute
+  AjudaRoute: typeof AjudaRoute
   AssinaturaRoute: typeof AssinaturaRoute
   AssistenteRoute: typeof AssistenteRoute
   AtivosRoute: typeof AtivosRoute
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       path: '/afiliado'
       fullPath: '/afiliado'
       preLoaderRoute: typeof AfiliadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ajuda': {
+      id: '/ajuda'
+      path: '/ajuda'
+      fullPath: '/ajuda'
+      preLoaderRoute: typeof AjudaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assinatura': {
@@ -1123,6 +1143,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AfiliadoRoute: AfiliadoRoute,
+  AjudaRoute: AjudaRoute,
   AssinaturaRoute: AssinaturaRoute,
   AssistenteRoute: AssistenteRoute,
   AtivosRoute: AtivosRoute,
