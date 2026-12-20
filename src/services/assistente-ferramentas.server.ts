@@ -4,9 +4,11 @@ import type { ContextoUsuario } from "@/services/current-user.server";
 import { PRIORITY_LABEL, STATUS_LABEL, type TicketStatus } from "@/models/itsm-types";
 
 /**
- * Ferramentas de consulta do assistente. Só leitura, sempre com o
- * cliente da sessão: o banco (RLS) mostra apenas o que o próprio
- * usuário já pode ver nas telas. Nada aqui cria, altera ou apaga.
+ * Ferramentas do assistente. Só leitura, sempre com o cliente da
+ * sessão: o banco (RLS) mostra apenas o que o próprio usuário já pode
+ * ver nas telas. Nada aqui cria, altera ou apaga: as "propostas" de
+ * tarefa e risco só voltam para a tela, e quem grava é o usuário ao
+ * confirmar no cartão (com as permissões de sempre).
  */
 
 const ABERTOS: TicketStatus[] = ["novo", "triagem", "em_andamento", "aguardando"];
@@ -122,6 +124,104 @@ export function ferramentasDoAssistente(ctx: ContextoUsuario) {
           resolvidoEm: dataBr(c.resolvidoEm),
           solucao: c.descricaoEncerramento,
           link: `/chamados?id=${c.id}`,
+        };
+      },
+    }),
+
+    buscarProjetos: tool({
+      description:
+        "Lista os projetos que o usuário pode ver (id, nome, situação), filtrando por parte do nome. Use antes de propor tarefa ou risco, para achar o id do projeto.",
+      inputSchema: z.object({
+        termo: z
+          .string()
+          .max(80)
+          .optional()
+          .describe("Parte do nome do projeto; vazio lista todos"),
+      }),
+      execute: async ({ termo }) => {
+        const { listarProjetos } = await import("@/repositories/projetos.repo");
+        const t = (termo ?? "").trim().toLowerCase();
+        const lista = (await listarProjetos(ctx))
+          .filter((p) => !t || p.nome.toLowerCase().includes(t))
+          .slice(0, MAX_LISTA);
+        return {
+          empresa: ctx.tenantNome,
+          projetos: lista.map((p) => ({
+            id: p.id,
+            nome: p.nome,
+            situacao: p.status,
+            link: `/projetos/${p.id}`,
+          })),
+        };
+      },
+    }),
+
+    proporTarefa: tool({
+      description:
+        "Prepara uma tarefa para o usuário CONFIRMAR num cartão na tela. Não grava nada: quem cria é o usuário, ao clicar em Criar. Use quando pedirem para criar uma tarefa num projeto.",
+      inputSchema: z.object({
+        projetoId: z.string().describe("Id do projeto, obtido em buscarProjetos"),
+        nome: z.string().min(3).max(200).describe("Nome curto e objetivo da tarefa"),
+        inicio: z.string().max(10).optional().describe("Data de início AAAA-MM-DD; vazio = hoje"),
+        duracaoHoras: z
+          .number()
+          .positive()
+          .max(2000)
+          .optional()
+          .describe("Esforço em horas; padrão 8"),
+        marco: z.boolean().optional().describe("true se for um marco (entrega, aprovação)"),
+      }),
+      execute: async ({ projetoId, nome, inicio, duracaoHoras, marco }) => {
+        const { listarProjetos } = await import("@/repositories/projetos.repo");
+        const projeto = (await listarProjetos(ctx)).find((p) => p.id === projetoId);
+        if (!projeto)
+          return { ok: false, motivo: "Projeto não encontrado entre os que você pode ver." };
+        const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+        return {
+          ok: true,
+          proposta: {
+            tipo: "tarefa" as const,
+            projetoId,
+            projetoNome: projeto.nome,
+            nome: nome.trim(),
+            inicio: inicio && /^\d{4}-\d{2}-\d{2}$/.test(inicio) ? inicio : hoje,
+            duracaoHoras: marco ? 0 : (duracaoHoras ?? 8),
+            marco: marco === true,
+          },
+          aviso:
+            "Mostre o resumo e peça para o usuário confirmar no cartão. Não diga que já criou.",
+        };
+      },
+    }),
+
+    proporRisco: tool({
+      description:
+        "Prepara um risco para o usuário CONFIRMAR num cartão na tela. Não grava nada. Use quando pedirem para registrar um risco num projeto.",
+      inputSchema: z.object({
+        projetoId: z.string().describe("Id do projeto, obtido em buscarProjetos"),
+        descricao: z.string().min(5).max(500),
+        probabilidade: z.enum(["alta", "media", "baixa"]),
+        impacto: z.enum(["alto", "medio", "baixo"]),
+        mitigacao: z.string().max(500).optional().describe("Resposta prevista ao risco"),
+      }),
+      execute: async ({ projetoId, descricao, probabilidade, impacto, mitigacao }) => {
+        const { listarProjetos } = await import("@/repositories/projetos.repo");
+        const projeto = (await listarProjetos(ctx)).find((p) => p.id === projetoId);
+        if (!projeto)
+          return { ok: false, motivo: "Projeto não encontrado entre os que você pode ver." };
+        return {
+          ok: true,
+          proposta: {
+            tipo: "risco" as const,
+            projetoId,
+            projetoNome: projeto.nome,
+            descricao: descricao.trim(),
+            probabilidade,
+            impacto,
+            mitigacao: mitigacao?.trim() || null,
+          },
+          aviso:
+            "Mostre o resumo e peça para o usuário confirmar no cartão. Não diga que já registrou.",
         };
       },
     }),

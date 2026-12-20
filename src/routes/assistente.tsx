@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { TextoAssistente } from "@/views/texto-assistente";
+import { CartaoProposta } from "@/views/proposta-assistente";
+import { propostasDe } from "@/models/proposta-assistente";
 import { listarServicosFn } from "@/services/cadastros.functions";
 import { draftTicketFromConversation, type TicketDraft } from "@/services/ai-triage.functions";
 
@@ -183,26 +185,35 @@ function Assistente() {
 
             {messages.map((m) => {
               const texto = limparMarcador(textoDe(m)).trim();
-              if (!texto) return null;
+              const propostas = m.role === "assistant" ? propostasDe(m.parts) : [];
+              if (!texto && propostas.length === 0) return null;
               return (
-                <div
-                  key={m.id}
-                  className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
-                >
-                  <div
-                    className={cn(
-                      "max-w-[85%] rounded-xl px-4 py-3 text-sm",
-                      m.role === "user"
-                        ? "bg-primary/15 text-foreground"
-                        : "border border-border bg-surface text-muted-foreground",
-                    )}
-                  >
-                    {m.role === "user" ? (
-                      <span className="whitespace-pre-line">{texto}</span>
-                    ) : (
-                      <TextoAssistente texto={texto} />
-                    )}
-                  </div>
+                <div key={m.id} className="space-y-2">
+                  {texto ? (
+                    <div
+                      className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}
+                    >
+                      <div
+                        className={cn(
+                          "max-w-[85%] rounded-xl px-4 py-3 text-sm",
+                          m.role === "user"
+                            ? "bg-primary/15 text-foreground"
+                            : "border border-border bg-surface text-muted-foreground",
+                        )}
+                      >
+                        {m.role === "user" ? (
+                          <span className="whitespace-pre-line">{texto}</span>
+                        ) : (
+                          <TextoAssistente texto={texto} />
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+                  {propostas.map((p) => (
+                    <div key={p.id} className="flex justify-start">
+                      <CartaoProposta proposta={p.proposta} />
+                    </div>
+                  ))}
                 </div>
               );
             })}
