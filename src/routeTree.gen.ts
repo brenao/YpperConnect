@@ -53,6 +53,7 @@ import { Route as AdministracaoSegurancaRouteImport } from './routes/administrac
 import { Route as AdministracaoSistemasRouteImport } from './routes/administracao.sistemas'
 import { Route as AdministracaoUsuariosRouteImport } from './routes/administracao.usuarios'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiFaixasRouteImport } from './routes/api/faixas'
 import { Route as ApiRotinasRouteImport } from './routes/api/rotinas'
 import { Route as ApiSaudeRouteImport } from './routes/api/saude'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -293,6 +294,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFaixasRoute = ApiFaixasRouteImport.update({
+  id: '/api/faixas',
+  path: '/api/faixas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRotinasRoute = ApiRotinasRouteImport.update({
   id: '/api/rotinas',
   path: '/api/rotinas',
@@ -408,6 +414,7 @@ export interface FileRoutesByFullPath {
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/faixas': typeof ApiFaixasRoute
   '/api/rotinas': typeof ApiRotinasRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -468,6 +475,7 @@ export interface FileRoutesByTo {
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/faixas': typeof ApiFaixasRoute
   '/api/rotinas': typeof ApiRotinasRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -529,6 +537,7 @@ export interface FileRoutesById {
   '/administracao/sistemas': typeof AdministracaoSistemasRoute
   '/administracao/usuarios': typeof AdministracaoUsuariosRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/faixas': typeof ApiFaixasRoute
   '/api/rotinas': typeof ApiRotinasRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -591,6 +600,7 @@ export interface FileRouteTypes {
     | '/administracao/sistemas'
     | '/administracao/usuarios'
     | '/api/chat'
+    | '/api/faixas'
     | '/api/rotinas'
     | '/api/saude'
     | '/auth/callback'
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/administracao/sistemas'
     | '/administracao/usuarios'
     | '/api/chat'
+    | '/api/faixas'
     | '/api/rotinas'
     | '/api/saude'
     | '/auth/callback'
@@ -711,6 +722,7 @@ export interface FileRouteTypes {
     | '/administracao/sistemas'
     | '/administracao/usuarios'
     | '/api/chat'
+    | '/api/faixas'
     | '/api/rotinas'
     | '/api/saude'
     | '/auth/callback'
@@ -772,6 +784,7 @@ export interface RootRouteChildren {
   AdministracaoSistemasRoute: typeof AdministracaoSistemasRoute
   AdministracaoUsuariosRoute: typeof AdministracaoUsuariosRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiFaixasRoute: typeof ApiFaixasRoute
   ApiRotinasRoute: typeof ApiRotinasRoute
   ApiSaudeRoute: typeof ApiSaudeRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
@@ -1099,6 +1112,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/faixas': {
+      id: '/api/faixas'
+      path: '/api/faixas'
+      fullPath: '/api/faixas'
+      preLoaderRoute: typeof ApiFaixasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rotinas': {
       id: '/api/rotinas'
       path: '/api/rotinas'
@@ -1244,6 +1264,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministracaoSistemasRoute: AdministracaoSistemasRoute,
   AdministracaoUsuariosRoute: AdministracaoUsuariosRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiFaixasRoute: ApiFaixasRoute,
   ApiRotinasRoute: ApiRotinasRoute,
   ApiSaudeRoute: ApiSaudeRoute,
   AuthCallbackRoute: AuthCallbackRoute,

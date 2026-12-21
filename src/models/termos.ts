@@ -8,4 +8,4 @@
  * Fica no servidor de propósito: o navegador só diz que aceitou; qual
  * versão foi aceita é o servidor quem afirma.
  */
-export const VERSAO_TERMOS = "2026-11-02";
+export const VERSAO_TERMOS = "2026-12-20";
