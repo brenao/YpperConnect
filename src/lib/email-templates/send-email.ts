@@ -1,7 +1,7 @@
 import * as React from "react";
 import type { ComponentType } from "react";
 import { render } from "@react-email/render";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { TEMPLATES, type DadosTemplate } from "./registry";
 
 // Somente servidor: lê as variáveis SMTP_*. Nunca importar de componente cliente.
@@ -16,9 +16,9 @@ export interface SendTemplateEmailOptions {
   replyTo?: string;
 }
 
-let transporter: nodemailer.Transporter | undefined;
+let transporter: Transporter | undefined;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter {
   if (transporter) return transporter;
 
   const host = process.env["SMTP_HOST"];

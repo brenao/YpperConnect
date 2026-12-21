@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { listarPendentes, marcarEnviada, marcarErro } from "@/repositories/notificacoes.repo";
 import { textoParaHtml } from "./email-html";
 
@@ -75,9 +75,9 @@ const resend: Provedor = {
 
 // -------------------------------------------------------------------- SMTP
 
-let transporter: nodemailer.Transporter | undefined;
+let transporter: Transporter | undefined;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter {
   if (transporter) return transporter;
 
   const host = process.env["SMTP_HOST"];

@@ -27,7 +27,7 @@ export const criarCheckoutFn = createServerFn({ method: "POST" })
         addonIa: z.boolean(),
         cupom: z.string().trim().toUpperCase().max(30).optional(),
         aceiteTermos: z.literal(true, {
-          errorMap: () => ({ message: "Aceite os Termos de uso e a Política de privacidade." }),
+          message: "Aceite os Termos de uso e a Política de privacidade.",
         }),
       })
       .parse(d),
