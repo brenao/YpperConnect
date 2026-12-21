@@ -93,6 +93,12 @@ function BotaoPortalExterno() {
  * antecipado antes deles mudaria a quantidade de hooks entre um
  * ambiente e outro.
  */
+/** "Outros" sempre no fim da lista: é a saída quando nada mais serve. */
+function outrosPorUltimo<T extends { nome: string }>(lista: T[]): T[] {
+  const ehOutros = (n: string) => n.trim().toLowerCase() === "outros";
+  return [...lista.filter((x) => !ehOutros(x.nome)), ...lista.filter((x) => ehOutros(x.nome))];
+}
+
 export function NewTicketDialog({
   tipoInicial,
   rotulo,
@@ -272,7 +278,7 @@ function DialogoNovoChamado({
                   </Label>
                   {/* Digitável: a lista de sistemas pode ser longa. */}
                   <SeletorBusca
-                    opcoes={(sistemas.data ?? []).map((s) => ({
+                    opcoes={outrosPorUltimo(sistemas.data ?? []).map((s) => ({
                       value: s.id,
                       label: s.nome,
                       detalhe: s.equipeNome,
@@ -410,7 +416,7 @@ function DialogoNovoChamado({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={SEM_SELECAO}>Selecione o serviço</SelectItem>
-                    {(servicos.data ?? []).map((s) => (
+                    {outrosPorUltimo(servicos.data ?? []).map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.nome}
                       </SelectItem>

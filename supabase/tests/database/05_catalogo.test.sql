@@ -20,12 +20,12 @@ insert into public.tenant_membros (tenant_id, usuario_id, tipo)
 select alfa, '00000000-0000-0000-0000-00000000005c', 'interno' from t;
 
 -- 1
-select is((select count(*) from public.servicos s, t where s.tenant_id = t.alfa)::int, 6,
-          'Empresa nasce com os 6 servicos do legado');
+select is((select count(*) from public.servicos s, t where s.tenant_id = t.alfa)::int, 7,
+          'Empresa nasce com os 6 servicos do legado e o Outros');
 
 -- 2
-select is((select count(*) from public.sistemas s, t where s.tenant_id = t.alfa and s.equipe_id is not null)::int, 5,
-          'Empresa nasce com os 5 sistemas iniciais, ja com equipe');
+select is((select count(*) from public.sistemas s, t where s.tenant_id = t.alfa and s.equipe_id is not null)::int, 6,
+          'Empresa nasce com os 5 sistemas iniciais e o Outros, ja com equipe');
 
 -- 3
 select throws_ok(
@@ -51,7 +51,7 @@ select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-00000000005c","role":"authenticated"}', true);
 
 -- 6
-select is((select count(*) from public.servicos s, t where s.tenant_id = t.alfa)::int, 6,
+select is((select count(*) from public.servicos s, t where s.tenant_id = t.alfa)::int, 7,
           'Usuario comum le o catalogo da empresa');
 
 -- 7
