@@ -304,7 +304,7 @@ function DetalheProblema({
 }) {
   return (
     <Sheet open={!!problema} onOpenChange={(o) => (o ? undefined : onFechar())}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+      <SheetContent className="w-full overflow-y-auto sm:w-[85vw] sm:max-w-none lg:w-[60vw] 2xl:w-[50vw]">
         {problema ? (
           // key: trocar de problema zera o formulário.
           <ConteudoProblema key={problema.id} p={problema} podeTratar={podeTratar} />

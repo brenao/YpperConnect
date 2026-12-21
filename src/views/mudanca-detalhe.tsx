@@ -203,7 +203,7 @@ export function DetalheMudancaSheet({
 
   return (
     <Sheet open={!!m} onOpenChange={(o) => (o ? null : onFechar())}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+      <SheetContent className="w-full overflow-y-auto sm:w-[85vw] sm:max-w-none lg:w-[60vw] 2xl:w-[50vw]">
         {m ? (
           <>
             <SheetHeader>

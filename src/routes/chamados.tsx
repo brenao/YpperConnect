@@ -858,7 +858,7 @@ function Chamados() {
           if (busca.id) void navigate({ search: {}, replace: true });
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent className="w-full overflow-y-auto sm:w-[85vw] sm:max-w-none lg:w-[60vw] 2xl:w-[50vw]">
           {atual ? (
             <>
               <SheetHeader>
