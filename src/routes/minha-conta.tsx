@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, Loader2, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
@@ -68,6 +69,7 @@ function TelaSozinha({ children }: { children: ReactNode }) {
           type="button"
           className="mt-4 block w-full text-center text-xs text-muted-foreground hover:underline"
           onClick={async () => {
+            limparSessaoCache();
             await sairFn();
             qc.clear();
             await router.invalidate();

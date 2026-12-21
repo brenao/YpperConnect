@@ -11,7 +11,7 @@ import { type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "../lib/theme";
 import { Toaster } from "../components/ui/sonner";
-import { sessaoFn } from "../services/sessao.functions";
+import { sessaoComCache } from "@/lib/sessao-cache";
 import { planoPro, rotaExigePro, rotaNoPlano } from "@/models/plano";
 import { AvisoSemConexao, TelaErroInesperado, TelaNaoEncontrada } from "@/views/pagina-erro";
 
@@ -47,7 +47,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   beforeLoad: async ({ location }) => {
     if (ROTAS_PUBLICAS.some((rota) => location.pathname.endsWith(rota))) return;
     if (PREFIXOS_PUBLICOS.some((p) => location.pathname.includes(p))) return;
-    const sessao = await sessaoFn();
+    const sessao = await sessaoComCache();
     // Portal do afiliado e definição de senha: basta estar logado (não
     // precisa de empresa; o afiliado não tem nenhuma).
     if (location.pathname.includes("/afiliado") || location.pathname.endsWith("/definir-senha")) {

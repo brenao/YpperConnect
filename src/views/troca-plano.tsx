@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -85,6 +86,7 @@ export function TrocaPlano({ atual }: { atual: SituacaoPlano }) {
   const aplicar = useMutation({
     mutationFn: () => aplicarTrocaPlanoFn({ data: pedido }),
     onSuccess: (r) => {
+      limparSessaoCache();
       toast.success(`Plano alterado para ${r.planoNome}`, {
         description: r.semGateway
           ? "Cobrança não configurada neste ambiente."

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -69,6 +70,7 @@ function PrimeiroAcesso() {
       const r = await primeiroAcessoConcluirFn({ data: { email, codigo, senha } });
       if (r.erro) return setErro(r.erro);
       // Senha criada: volta ao login para a pessoa entrar com ela.
+      limparSessaoCache();
       await sairFn();
       queryClient.clear();
       await router.navigate({ to: "/login", search: { senha: "criada" } });

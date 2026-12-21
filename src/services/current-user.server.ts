@@ -181,71 +181,66 @@ export function getSessao(): Promise<Sessao> {
 async function lerSessao(): Promise<Sessao> {
   const supabase = getSupabaseServerClient();
 
-  // getUser() confere o token no servidor do Auth. getSession() apenas
-  // leria o cookie, que o navegador pode ter adulterado.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { estado: "anonimo" };
+  // getClaims() confere a assinatura do token: com as chaves assimétricas
+  // do projeto, sem ir ao servidor do Auth a cada clique (com a chave
+  // antiga, ele mesmo cai no getUser()). Nunca só ler o cookie, que o
+  // navegador pode ter adulterado.
+  const { data: verificado } = await supabase.auth.getClaims();
+  const claims = verificado?.claims;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  if (!userId) return { estado: "anonimo" };
+  const emailToken = typeof claims?.email === "string" ? claims.email : "";
 
   // Duas etapas: com o fator cadastrado, a sessão só vale depois do
   // código (nível aal2). Até lá, nada de dados — só a tela do código.
   const { data: nivel } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const confirmou2fa = nivel?.currentLevel === "aal2";
   if (nivel?.nextLevel === "aal2" && !confirmou2fa) {
-    return { estado: "verificar_2fa", nome: user.email ?? "", email: user.email ?? "" };
+    return { estado: "verificar_2fa", nome: emailToken, email: emailToken };
   }
 
-  const [perfil, tenantsRes, adminRes] = await Promise.all([
-    supabase.from("usuarios").select("nome, email").eq("id", user.id).maybeSingle(),
-    supabase.rpc("meus_tenants"),
-    supabase.rpc("sou_admin_plataforma"),
-  ]);
-
-  if (tenantsRes.error) {
-    throw new Error(`Falha ao carregar as empresas do usuário: ${tenantsRes.error.message}`);
-  }
-
-  const nome = (perfil.data?.nome as string | undefined) ?? user.email ?? "Usuário";
-  const email = (perfil.data?.email as string | undefined) ?? user.email ?? "";
-  const tenants = (tenantsRes.data ?? []) as TenantResumo[];
-
-  if (tenants.length === 0) return { estado: "sem_tenant", nome, email };
-
-  const preferido = getCookie(COOKIE_TENANT);
-  const tenant = tenants.find((t) => t.slug === preferido) ?? tenants[0]!;
-  if (tenant.slug !== preferido) setCookie(COOKIE_TENANT, tenant.slug, OPCOES_COOKIE_TENANT);
-
-  const [acessoRes, planoRes, exigeRes] = await Promise.all([
-    supabase.rpc("meu_acesso", { p_tenant: tenant.id }),
-    supabase.rpc("situacao_assinatura", { p_tenant: tenant.id }),
-    // Só pergunta se a empresa exige duas etapas a quem ainda não confirmou.
-    confirmou2fa
-      ? Promise.resolve({ data: false })
-      : supabase.rpc("empresa_exige_2fa", { p_tenant: tenant.id }),
-  ]);
-  // Empresa que exige duas etapas: quem ainda não ativou vai para o
-  // cadastro antes de qualquer outra tela.
-  if (exigeRes.data === true) return { estado: "cadastrar_2fa", nome, email };
-  if (acessoRes.error) {
-    throw new Error(`Falha ao carregar o perfil de acesso: ${acessoRes.error.message}`);
-  }
-  const acesso = (acessoRes.data ?? {}) as {
-    admin?: boolean;
-    perfil_id?: string | null;
-    equipe_id?: string | null;
-    departamento_id?: string | null;
-    modulos?: string[];
-    funcionalidades?: string[];
+  // Tudo o mais numa ida só: nome, empresas, operador, perfil, plano e 2FA.
+  const preferido = getCookie(COOKIE_TENANT) ?? null;
+  const { data: bruto, error } = await supabase.rpc("minha_sessao", { p_slug: preferido });
+  if (error) throw new Error(`Falha ao carregar a sessão: ${error.message}`);
+  const r = (bruto ?? {}) as {
+    nome?: string | null;
+    email?: string | null;
+    tenants?: TenantResumo[];
+    tenant_id?: string | null;
+    admin_plataforma?: boolean;
+    acesso?: {
+      admin?: boolean;
+      perfil_id?: string | null;
+      equipe_id?: string | null;
+      departamento_id?: string | null;
+      modulos?: string[];
+      funcionalidades?: string[];
+    } | null;
+    plano?: Record<string, unknown> | null;
+    exige_2fa?: boolean;
   };
 
+  const nome = r.nome || emailToken || "Usuário";
+  const email = r.email || emailToken;
+  const tenants = r.tenants ?? [];
+  if (tenants.length === 0) return { estado: "sem_tenant", nome, email };
+
+  const tenant = tenants.find((t) => t.id === r.tenant_id) ?? tenants[0]!;
+  if (tenant.slug !== preferido) setCookie(COOKIE_TENANT, tenant.slug, OPCOES_COOKIE_TENANT);
+
+  // Empresa que exige duas etapas: quem ainda não ativou vai para o
+  // cadastro antes de qualquer outra tela.
+  if (!confirmou2fa && r.exige_2fa === true) return { estado: "cadastrar_2fa", nome, email };
+
+  const acesso = r.acesso ?? {};
   const admin = acesso.admin === true;
   const funcionalidades = acesso.funcionalidades ?? [];
 
   return {
     estado: "ok",
     ctx: {
-      id: user.id,
+      id: userId,
       nome,
       email,
       admin,
@@ -254,7 +249,7 @@ async function lerSessao(): Promise<Sessao> {
       departamentoId: acesso.departamento_id ?? null,
       funcionalidades,
       modulos: acesso.modulos ?? [],
-      plano: paraSituacaoPlano(planoRes.data as Record<string, unknown> | null),
+      plano: paraSituacaoPlano(r.plano ?? null),
       visaoDiretoriaProjetos: funcionalidades.includes(FEATURE_PROJETOS_DIRETORIA),
       gestorPortfolio: funcionalidades.includes(FEATURE_PROJETOS_PORTFOLIO),
       // Admin entra sempre: ele é quem cadastra os perfis, e precisaria
@@ -266,7 +261,7 @@ async function lerSessao(): Promise<Sessao> {
       tenantNome: tenant.nome,
       tipoMembro: tenant.tipo,
       tenants,
-      adminPlataforma: adminRes.data === true,
+      adminPlataforma: r.admin_plataforma === true,
     },
   };
 }

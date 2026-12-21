@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, ShieldCheck } from "lucide-react";
@@ -83,6 +84,7 @@ function Verificar2fa() {
             type="button"
             className="text-xs text-muted-foreground hover:underline"
             onClick={async () => {
+              limparSessaoCache();
               await sairFn();
               qc.clear();
               await router.invalidate();

@@ -1,4 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -159,6 +160,7 @@ export function MenuConta({ nome, admin }: { nome: string; admin: boolean }) {
                 className="gap-3"
                 onSelect={async () => {
                   if (t.slug === atual?.slug) return;
+                  limparSessaoCache();
                   await trocarTenantFn({ data: { slug: t.slug } });
                   qc.clear();
                   await router.invalidate();
@@ -178,6 +180,7 @@ export function MenuConta({ nome, admin }: { nome: string; admin: boolean }) {
         <DropdownMenuItem
           className="gap-3 text-destructive focus:text-destructive"
           onSelect={async () => {
+            limparSessaoCache();
             await sairFn();
             qc.clear();
             await router.invalidate();

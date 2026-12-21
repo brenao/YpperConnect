@@ -12,7 +12,11 @@ import { routeTree } from "./routeTree.gen";
 const basepath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  // Dado lido há menos de 20 s não é buscado de novo ao abrir outra tela
+  // ou voltar à aba; as gravações invalidam o que mudou.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: 20_000, refetchOnWindowFocus: false } },
+  });
 
   const router = createRouter({
     routeTree,

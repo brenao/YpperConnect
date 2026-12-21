@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -76,6 +77,7 @@ function LoginPage() {
   }
 
   async function aoSair() {
+    limparSessaoCache();
     await sairFn();
     queryClient.clear();
     await router.invalidate();

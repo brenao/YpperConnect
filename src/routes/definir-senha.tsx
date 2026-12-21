@@ -1,4 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -45,6 +46,7 @@ function DefinirSenha() {
       const r = await definirSenhaFn({ data: { senha } });
       if (r.erro) return setErro(r.erro);
       // Senha cadastrada: sai e volta ao login para entrar com ela.
+      limparSessaoCache();
       await sairFn();
       queryClient.clear();
       await router.navigate({ to: "/login", search: { senha: "criada" } });

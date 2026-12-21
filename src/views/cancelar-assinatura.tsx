@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { limparSessaoCache } from "@/lib/sessao-cache";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ export function CancelarAssinatura({ plano }: { plano: SituacaoPlano }) {
         data: { motivo: [motivo, detalhe.trim()].filter(Boolean).join(": ") },
       }),
     onSuccess: (r) => {
+      limparSessaoCache();
       toast.success("Cancelamento agendado", {
         description: `O acesso continua até ${dataBr(r.encerraEm)}. Nenhuma nova cobrança será feita.`,
       });
