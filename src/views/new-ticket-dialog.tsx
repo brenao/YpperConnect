@@ -234,7 +234,7 @@ function DialogoNovoChamado({
           {rotulo ?? "Abrir chamado"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:w-[85vw] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Canal único de atendimento</DialogTitle>
           <DialogDescription>
@@ -248,20 +248,49 @@ function DialogoNovoChamado({
           </p>
         ) : (
           <div className="grid gap-4">
-            <div className="grid gap-2">
-              <Label>Classificação</Label>
-              <Select value={tipo} onValueChange={(v) => setTipo(v as RecordType)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {tiposDisponiveis.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {TYPE_LABEL[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label>Classificação</Label>
+                <Select value={tipo} onValueChange={(v) => setTipo(v as RecordType)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {tiposDisponiveis.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {TYPE_LABEL[t]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {sistemaObrigatorio && (
+                <div className="grid gap-2">
+                  <Label>
+                    Sistema afetado <span className="text-destructive">*</span>
+                  </Label>
+                  {/* Digitável: a lista de sistemas pode ser longa. */}
+                  <SeletorBusca
+                    opcoes={(sistemas.data ?? []).map((s) => ({
+                      value: s.id,
+                      label: s.nome,
+                      detalhe: s.equipeNome,
+                    }))}
+                    value={sistemaId === SEM_SELECAO ? "" : sistemaId}
+                    onChange={escolherSistema}
+                    placeholder="Selecione o sistema"
+                    placeholderBusca="Digite o nome do sistema..."
+                    vazio="Nenhum sistema com esse nome."
+                  />
+                  {sistemas.data?.length === 0 ? (
+                    <p className="text-xs text-warning">
+                      Nenhum sistema cadastrado. Cadastre em Administração antes de abrir este tipo
+                      de chamado.
+                    </p>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             {tipo === "problema" ? (
@@ -337,33 +366,6 @@ function DialogoNovoChamado({
               </div>
             ) : null}
 
-            {sistemaObrigatorio && (
-              <div className="grid gap-2">
-                <Label>
-                  Sistema afetado <span className="text-destructive">*</span>
-                </Label>
-                {/* Digitável: a lista de sistemas pode ser longa. */}
-                <SeletorBusca
-                  opcoes={(sistemas.data ?? []).map((s) => ({
-                    value: s.id,
-                    label: s.nome,
-                    detalhe: s.equipeNome,
-                  }))}
-                  value={sistemaId === SEM_SELECAO ? "" : sistemaId}
-                  onChange={escolherSistema}
-                  placeholder="Selecione o sistema"
-                  placeholderBusca="Digite o nome do sistema..."
-                  vazio="Nenhum sistema com esse nome."
-                />
-                {sistemas.data?.length === 0 ? (
-                  <p className="text-xs text-warning">
-                    Nenhum sistema cadastrado. Cadastre em Administração antes de abrir este tipo de
-                    chamado.
-                  </p>
-                ) : null}
-              </div>
-            )}
-
             <div className="grid gap-2">
               <Label htmlFor="titulo">Título</Label>
               <Input
@@ -399,7 +401,7 @@ function DialogoNovoChamado({
               />
             ) : null}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="grid gap-2">
                 <Label>Serviço do catálogo</Label>
                 <Select value={servicoId} onValueChange={setServicoId}>
@@ -447,23 +449,25 @@ function DialogoNovoChamado({
             </div>
 
             {/* Solicitante deixou de ser texto livre: é o usuário autenticado. */}
-            <div className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
-              Abrindo como{" "}
-              <strong className="text-foreground">{usuario.data?.nome ?? "..."}</strong>
-              {servicoSelecionado?.equipeNome ? (
-                <>
-                  {" · atendimento por "}
-                  <strong className="text-foreground">{servicoSelecionado.equipeNome}</strong>
-                </>
-              ) : null}
-            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+                Abrindo como{" "}
+                <strong className="text-foreground">{usuario.data?.nome ?? "..."}</strong>
+                {servicoSelecionado?.equipeNome ? (
+                  <>
+                    {" · atendimento por "}
+                    <strong className="text-foreground">{servicoSelecionado.equipeNome}</strong>
+                  </>
+                ) : null}
+              </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2">
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Sparkles className="size-3.5 text-primary" />
-                Prioridade sugerida
-              </span>
-              <PriorityBadge value={prioridade} full />
+              <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-3 py-2">
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Sparkles className="size-3.5 text-primary" />
+                  Prioridade sugerida
+                </span>
+                <PriorityBadge value={prioridade} full />
+              </div>
             </div>
           </div>
         )}
