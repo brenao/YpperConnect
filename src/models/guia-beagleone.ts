@@ -185,6 +185,9 @@ export const GUIA: SecaoGuia[] = [
       "cobranca",
       "pro",
       "essencial",
+      "cancelar",
+      "cancelamento",
+      "proporcional",
     ],
     texto:
       "**Administração › Assinatura**: plano atual, módulos, usuários pagantes, renovação e o uso de IA no mês. Para contratar ou mudar de plano, escolha o plano, o ciclo (mensal ou anual), o número de usuários e a forma de pagamento (**Pix** ou **cartão de crédito**). O novo valor vale nas próximas cobranças; no aumento, os dias que faltam do período já pago são cobrados à parte (proporcional). Para encerrar, use **Cancelar assinatura** no fim da página: o acesso continua até o fim do período pago.",
