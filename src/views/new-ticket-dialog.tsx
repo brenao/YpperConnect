@@ -102,23 +102,28 @@ function outrosPorUltimo<T extends { nome: string }>(lista: T[]): T[] {
 export function NewTicketDialog({
   tipoInicial,
   rotulo,
+  variante = "default",
 }: {
   /** Tipo já escolhido ao abrir (ex.: "problema" na tela de Problemas). */
   tipoInicial?: RecordType;
   /** Texto do botão. */
   rotulo?: string;
+  /** "outline" quando a tela já tem a sua ação principal ao lado. */
+  variante?: "default" | "outline";
 } = {}) {
   // Problema é registro interno da TI: nunca vai para o portal externo.
   if (URL_PORTAL_CHAMADOS !== "" && tipoInicial === undefined) return <BotaoPortalExterno />;
-  return <DialogoNovoChamado tipoInicial={tipoInicial} rotulo={rotulo} />;
+  return <DialogoNovoChamado tipoInicial={tipoInicial} rotulo={rotulo} variante={variante} />;
 }
 
 function DialogoNovoChamado({
   tipoInicial,
   rotulo,
+  variante = "default",
 }: {
   tipoInicial?: RecordType | undefined;
   rotulo?: string | undefined;
+  variante?: "default" | "outline";
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -235,7 +240,7 @@ function DialogoNovoChamado({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-2">
+        <Button size="sm" variant={variante} className="gap-2 rounded-full px-4">
           <Plus className="size-4" />
           {rotulo ?? "Abrir chamado"}
         </Button>

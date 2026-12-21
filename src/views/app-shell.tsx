@@ -1,5 +1,6 @@
-import { Link, useRouter, useRouterState } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { MenuAjuda, MenuConta } from "@/views/cabecalho-menus";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Ticket,
@@ -25,7 +26,6 @@ import {
   Users,
   Settings,
   KeyRound,
-  LogOut,
   Building2,
   CreditCard,
   Server,
@@ -37,7 +37,6 @@ import {
   type LucideIcon,
   FolderKanban,
   Handshake,
-  LifeBuoy,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
@@ -45,9 +44,8 @@ import { cn } from "@/lib/utils";
 import { planoPro, rotaExigePro } from "@/models/plano";
 import { BotaoApresentacao } from "@/views/apresentacao";
 import { NewTicketDialog } from "./new-ticket-dialog";
-import { ThemeToggle } from "./theme-toggle";
 import { minhasPermissoesFn, usuarioAtualFn } from "@/services/cadastros.functions";
-import { sairFn, sessaoFn, trocarTenantFn } from "@/services/sessao.functions";
+import { sessaoFn } from "@/services/sessao.functions";
 import { resumoPortfolioFn } from "@/services/projetos.functions";
 import type { ResumoPortfolio } from "@/repositories/projetos.repo";
 
@@ -314,82 +312,6 @@ function GrupoMenu({
         </div>
       ) : null}
     </div>
-  );
-}
-
-/**
- * Encerra a sessão e volta para o login.
- *
- * O cache do React Query é descartado junto: sem isso, a próxima pessoa
- * a usar o mesmo navegador veria por um instante os dados da anterior.
- */
-function BotaoSair() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-
-  return (
-    <button
-      type="button"
-      title="Sair"
-      aria-label="Sair"
-      onClick={async () => {
-        await sairFn();
-        queryClient.clear();
-        await router.invalidate();
-        await router.navigate({ to: "/login" });
-      }}
-      className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-    >
-      <LogOut className="size-4" />
-    </button>
-  );
-}
-
-/**
- * Empresa em que a pessoa está trabalhando.
- *
- * Com uma empresa só (instalação de um cliente), é apenas o nome. Com várias, vira
- * seletor; trocar descarta todo o cache, para nenhum dado de uma empresa
- * aparecer na tela da outra.
- */
-function SeletorEmpresa() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const sessao = useQuery({ queryKey: ["sessao"], queryFn: () => sessaoFn() });
-  const atual = sessao.data?.tenant;
-  const empresas = sessao.data?.tenants ?? [];
-
-  if (!atual) return null;
-
-  if (empresas.length <= 1) {
-    return (
-      <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:inline-flex">
-        <Building2 className="size-3.5" />
-        {atual.nome}
-      </span>
-    );
-  }
-
-  return (
-    <label className="hidden items-center gap-1.5 md:inline-flex">
-      <Building2 className="size-3.5 text-muted-foreground" />
-      <span className="sr-only">Empresa</span>
-      <select
-        value={atual.slug}
-        onChange={async (e) => {
-          await trocarTenantFn({ data: { slug: e.target.value } });
-          queryClient.clear();
-          await router.invalidate();
-        }}
-        className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-      >
-        {empresas.map((t) => (
-          <option key={t.slug} value={t.slug}>
-            {t.nome}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 
@@ -727,44 +649,30 @@ export function AppShell({
             <h1 className="truncate text-lg font-semibold">{title}</h1>
             {subtitle ? <p className="truncate text-sm text-muted-foreground">{subtitle}</p> : null}
           </div>
-          <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
-            {actions}
-            <Link
-              to="/ajuda"
-              title="Central de ajuda"
-              aria-label="Central de ajuda"
-              className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
-            >
-              <LifeBuoy className="size-4" />
-            </Link>
-            {usuario.data ? (
-              <BotaoApresentacao
-                nome={usuario.data.nome}
-                admin={usuario.data.admin}
-                modulos={visibleNav.map((i) => i.to)}
-              />
-            ) : null}
-            <ThemeToggle />
-            <NewTicketDialog />
+          <div className="ml-auto flex shrink-0 items-center justify-end gap-3">
+            {/* Criar: a ação da tela e o "Abrir chamado" lado a lado. Com
+                ação própria (ex.: Novo problema), ela é a principal e o
+                chamado vira secundário; sem ela, o chamado é o principal. */}
+            <div className="flex items-center gap-2">
+              {actions}
+              <NewTicketDialog variante={actions ? "outline" : "default"} />
+            </div>
 
-            {/* Identidade e saída ficam na ponta direita, separadas das
-                ações da tela: são do usuário, não do que ele está vendo.
-                A divisória marca essa troca de assunto. */}
-            <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
-            <SeletorEmpresa />
+            {/* Ajuda e conta: do usuário, não da tela. A divisória marca
+                a troca de assunto. */}
+            <span className="h-6 w-px bg-border" aria-hidden="true" />
+            <MenuAjuda temAssistente={visibleNav.some((i) => i.to === "/assistente")} />
             {usuario.data ? (
-              <Link
-                to="/minha-conta"
-                title="Minha conta e segurança"
-                className="hidden rounded-md px-1 text-right hover:bg-secondary/60 sm:block"
-              >
-                <span className="block text-xs font-medium leading-tight">{usuario.data.nome}</span>
-                <span className="block text-[11px] leading-tight text-muted-foreground">
-                  {usuario.data.admin ? "Administrador" : "Usuário"}
-                </span>
-              </Link>
+              <>
+                <BotaoApresentacao
+                  nome={usuario.data.nome}
+                  admin={usuario.data.admin}
+                  modulos={visibleNav.map((i) => i.to)}
+                  semBotao
+                />
+                <MenuConta nome={usuario.data.nome} admin={usuario.data.admin} />
+              </>
             ) : null}
-            <BotaoSair />
           </div>
         </header>
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { EVENTO_APRESENTACAO } from "@/views/cabecalho-menus";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -94,7 +95,7 @@ function montarPassos(modulos: string[], admin: boolean): Passo[] {
     icone: ShieldCheck,
     titulo: "Sua conta",
     texto:
-      "Clique no seu nome, no canto superior direito, para trocar a senha e ativar a verificação em duas etapas. O botão do sol e da lua troca o tema claro e escuro.",
+      "Clique no seu nome, no canto superior direito, para abrir Minha conta e segurança (senha e verificação em duas etapas), trocar o tema claro ou escuro e sair. O botão Ajuda, ao lado, tem a Central de ajuda, este tour e o Assistente.",
   });
   return passos;
 }
@@ -103,10 +104,13 @@ export function BotaoApresentacao({
   nome,
   modulos,
   admin,
+  semBotao = false,
 }: {
   nome: string;
   modulos: string[];
   admin: boolean;
+  /** Sem o ícone próprio: abre pelo menu Ajuda (evento). */
+  semBotao?: boolean;
 }) {
   const qc = useQueryClient();
   const estado = useQuery({
@@ -142,6 +146,16 @@ export function BotaoApresentacao({
     setAberta(true);
   }
 
+  // Menu Ajuda › Tour pelo sistema.
+  useEffect(() => {
+    const ouvir = () => {
+      setIndice(0);
+      setAberta(true);
+    };
+    window.addEventListener(EVENTO_APRESENTACAO, ouvir);
+    return () => window.removeEventListener(EVENTO_APRESENTACAO, ouvir);
+  }, []);
+
   function verMaisTarde() {
     try {
       window.sessionStorage.setItem(ADIADA, "1");
@@ -162,15 +176,17 @@ export function BotaoApresentacao({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={abrir}
-        title="Apresentação do sistema"
-        aria-label="Apresentação do sistema"
-        className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-      >
-        <Compass className="size-4" />
-      </button>
+      {semBotao ? null : (
+        <button
+          type="button"
+          onClick={abrir}
+          title="Apresentação do sistema"
+          aria-label="Apresentação do sistema"
+          className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+        >
+          <Compass className="size-4" />
+        </button>
+      )}
 
       <Dialog open={aberta} onOpenChange={(o) => (o ? setAberta(true) : verMaisTarde())}>
         <DialogContent className="max-w-md">
