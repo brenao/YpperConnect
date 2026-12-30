@@ -37,6 +37,7 @@ import {
   type LucideIcon,
   FolderKanban,
   Handshake,
+  TrendingUp,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "@/assets/beagleone-logo.webp";
@@ -118,6 +119,17 @@ const itemDiretoria: ItemMenu = { to: "/diretoria", label: "Visão diretoria", i
 const itemAssistente: ItemMenu = { to: "/assistente", label: "Assistente IA", icon: Sparkles };
 
 const nav: ItemMenu[] = [itemDiretoria, itemAssistente, ...navItsm, ...navProjetos];
+
+/** Etapas do funil no menu da Plataforma, abaixo de Vendas. */
+const ITENS_VENDAS = [
+  ["leads", "Leads"],
+  ["contatos", "Contatos"],
+  ["clientes", "Clientes"],
+  ["oportunidades", "Oportunidades"],
+  ["pedidos", "Pedidos"],
+  ["posvenda", "Pós-venda"],
+  ["desempenho", "Desempenho"],
+] as const;
 
 /**
  * Administração em grupo, com uma página por assunto.
@@ -369,6 +381,13 @@ export function AppShell({
   const abaComercial = useRouterState({
     select: (s) => (s.location.search as { aba?: string }).aba,
   });
+  // Aba da tela de Vendas: no menu, as etapas do funil abrem embaixo dela.
+  const abaVendas = useRouterState({
+    select: (s) =>
+      s.location.pathname.startsWith("/plataforma/vendas")
+        ? (s.location.search as { aba?: string }).aba
+        : undefined,
+  });
 
   // Com o menu rolável, a página atual fica à vista ao abrir a tela.
   const navRef = useRef<HTMLElement>(null);
@@ -573,6 +592,37 @@ export function AppShell({
                 <Inbox className="size-4" />
                 Solicitações de acesso
               </Link>
+              <Link
+                to="/plataforma/vendas"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                  pathname.startsWith("/plataforma/vendas") && !abaVendas
+                    ? "bg-sidebar-accent text-sidebar-primary"
+                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                )}
+              >
+                <TrendingUp className="size-4" />
+                Vendas
+              </Link>
+              {pathname.startsWith("/plataforma/vendas") ? (
+                <div className="mb-1 ml-5 border-l border-sidebar-border pl-2">
+                  {ITENS_VENDAS.map(([aba, rotulo]) => (
+                    <Link
+                      key={aba}
+                      to="/plataforma/vendas"
+                      search={{ aba }}
+                      className={cn(
+                        "block rounded-md px-3 py-1.5 text-[13px] transition-colors",
+                        abaVendas === aba
+                          ? "bg-sidebar-accent text-sidebar-primary"
+                          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                      )}
+                    >
+                      {rotulo}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
               <Link
                 to="/plataforma/empresas"
                 className={cn(

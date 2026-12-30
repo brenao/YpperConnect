@@ -1,7 +1,7 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, LogOut, Wallet } from "lucide-react";
+import { Check, Copy, Loader2, LogOut, Target, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -167,9 +167,16 @@ function Portal() {
             </p>
           ) : null}
         </div>
-        <Button variant="ghost" size="sm" className="gap-2" onClick={() => sair.mutate()}>
-          <LogOut className="size-4" /> Sair
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild size="sm" className="gap-2">
+            <Link to="/afiliado-vendas">
+              <Target className="size-4" /> Meu funil de vendas
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" className="gap-2" onClick={() => sair.mutate()}>
+            <LogOut className="size-4" /> Sair
+          </Button>
+        </div>
       </div>
 
       {portal.isPending ? (

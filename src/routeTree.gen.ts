@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AfiliadoRouteImport } from './routes/afiliado'
+import { Route as AfiliadoVendasRouteImport } from './routes/afiliado-vendas'
 import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AssinaturaRouteImport } from './routes/assinatura'
 import { Route as AssistenteRouteImport } from './routes/assistente'
@@ -64,6 +65,7 @@ import { Route as PlataformaEmpresasRouteImport } from './routes/plataforma.empr
 import { Route as PlataformaErrosRouteImport } from './routes/plataforma.erros'
 import { Route as PlataformaIncidentesRouteImport } from './routes/plataforma.incidentes'
 import { Route as PlataformaSolicitacoesRouteImport } from './routes/plataforma.solicitacoes'
+import { Route as PlataformaVendasRouteImport } from './routes/plataforma.vendas'
 import { Route as ProjetosProjectIdRouteImport } from './routes/projetos_.$projectId'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiWebhooksAsaasRouteImport } from './routes/api/webhooks/asaas'
@@ -77,6 +79,11 @@ const IndexRoute = IndexRouteImport.update({
 const AfiliadoRoute = AfiliadoRouteImport.update({
   id: '/afiliado',
   path: '/afiliado',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AfiliadoVendasRoute = AfiliadoVendasRouteImport.update({
+  id: '/afiliado-vendas',
+  path: '/afiliado-vendas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AjudaRoute = AjudaRouteImport.update({
@@ -349,6 +356,11 @@ const PlataformaSolicitacoesRoute = PlataformaSolicitacoesRouteImport.update({
   path: '/plataforma/solicitacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaVendasRoute = PlataformaVendasRouteImport.update({
+  id: '/plataforma/vendas',
+  path: '/plataforma/vendas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetosProjectIdRoute = ProjetosProjectIdRouteImport.update({
   id: '/projetos_/$projectId',
   path: '/projetos/$projectId',
@@ -373,6 +385,7 @@ const PlataformaEmpresaIdRoute = PlataformaEmpresaIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/afiliado': typeof AfiliadoRoute
+  '/afiliado-vendas': typeof AfiliadoVendasRoute
   '/ajuda': typeof AjudaRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
@@ -425,6 +438,7 @@ export interface FileRoutesByFullPath {
   '/plataforma/erros': typeof PlataformaErrosRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
+  '/plataforma/vendas': typeof PlataformaVendasRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -434,6 +448,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/afiliado': typeof AfiliadoRoute
+  '/afiliado-vendas': typeof AfiliadoVendasRoute
   '/ajuda': typeof AjudaRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
@@ -486,6 +501,7 @@ export interface FileRoutesByTo {
   '/plataforma/erros': typeof PlataformaErrosRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
+  '/plataforma/vendas': typeof PlataformaVendasRoute
   '/projetos/$projectId': typeof ProjetosProjectIdRoute
   '/administracao': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -496,6 +512,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/afiliado': typeof AfiliadoRoute
+  '/afiliado-vendas': typeof AfiliadoVendasRoute
   '/ajuda': typeof AjudaRoute
   '/assinatura': typeof AssinaturaRoute
   '/assistente': typeof AssistenteRoute
@@ -548,6 +565,7 @@ export interface FileRoutesById {
   '/plataforma/erros': typeof PlataformaErrosRoute
   '/plataforma/incidentes': typeof PlataformaIncidentesRoute
   '/plataforma/solicitacoes': typeof PlataformaSolicitacoesRoute
+  '/plataforma/vendas': typeof PlataformaVendasRoute
   '/projetos_/$projectId': typeof ProjetosProjectIdRoute
   '/administracao/': typeof AdministracaoIndexRoute
   '/api/v1/$': typeof ApiV1SplatRoute
@@ -559,6 +577,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/afiliado'
+    | '/afiliado-vendas'
     | '/ajuda'
     | '/assinatura'
     | '/assistente'
@@ -611,6 +630,7 @@ export interface FileRouteTypes {
     | '/plataforma/erros'
     | '/plataforma/incidentes'
     | '/plataforma/solicitacoes'
+    | '/plataforma/vendas'
     | '/projetos/$projectId'
     | '/administracao/'
     | '/api/v1/$'
@@ -620,6 +640,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/afiliado'
+    | '/afiliado-vendas'
     | '/ajuda'
     | '/assinatura'
     | '/assistente'
@@ -672,6 +693,7 @@ export interface FileRouteTypes {
     | '/plataforma/erros'
     | '/plataforma/incidentes'
     | '/plataforma/solicitacoes'
+    | '/plataforma/vendas'
     | '/projetos/$projectId'
     | '/administracao'
     | '/api/v1/$'
@@ -681,6 +703,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/afiliado'
+    | '/afiliado-vendas'
     | '/ajuda'
     | '/assinatura'
     | '/assistente'
@@ -733,6 +756,7 @@ export interface FileRouteTypes {
     | '/plataforma/erros'
     | '/plataforma/incidentes'
     | '/plataforma/solicitacoes'
+    | '/plataforma/vendas'
     | '/projetos_/$projectId'
     | '/administracao/'
     | '/api/v1/$'
@@ -743,6 +767,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AfiliadoRoute: typeof AfiliadoRoute
+  AfiliadoVendasRoute: typeof AfiliadoVendasRoute
   AjudaRoute: typeof AjudaRoute
   AssinaturaRoute: typeof AssinaturaRoute
   AssistenteRoute: typeof AssistenteRoute
@@ -795,6 +820,7 @@ export interface RootRouteChildren {
   PlataformaErrosRoute: typeof PlataformaErrosRoute
   PlataformaIncidentesRoute: typeof PlataformaIncidentesRoute
   PlataformaSolicitacoesRoute: typeof PlataformaSolicitacoesRoute
+  PlataformaVendasRoute: typeof PlataformaVendasRoute
   ProjetosProjectIdRoute: typeof ProjetosProjectIdRoute
   AdministracaoIndexRoute: typeof AdministracaoIndexRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
@@ -816,6 +842,13 @@ declare module '@tanstack/react-router' {
       path: '/afiliado'
       fullPath: '/afiliado'
       preLoaderRoute: typeof AfiliadoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/afiliado-vendas': {
+      id: '/afiliado-vendas'
+      path: '/afiliado-vendas'
+      fullPath: '/afiliado-vendas'
+      preLoaderRoute: typeof AfiliadoVendasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ajuda': {
@@ -1189,6 +1222,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlataformaSolicitacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/vendas': {
+      id: '/plataforma/vendas'
+      path: '/plataforma/vendas'
+      fullPath: '/plataforma/vendas'
+      preLoaderRoute: typeof PlataformaVendasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projetos_/$projectId': {
       id: '/projetos_/$projectId'
       path: '/projetos/$projectId'
@@ -1223,6 +1263,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AfiliadoRoute: AfiliadoRoute,
+  AfiliadoVendasRoute: AfiliadoVendasRoute,
   AjudaRoute: AjudaRoute,
   AssinaturaRoute: AssinaturaRoute,
   AssistenteRoute: AssistenteRoute,
@@ -1275,6 +1316,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlataformaErrosRoute: PlataformaErrosRoute,
   PlataformaIncidentesRoute: PlataformaIncidentesRoute,
   PlataformaSolicitacoesRoute: PlataformaSolicitacoesRoute,
+  PlataformaVendasRoute: PlataformaVendasRoute,
   ProjetosProjectIdRoute: ProjetosProjectIdRoute,
   AdministracaoIndexRoute: AdministracaoIndexRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
