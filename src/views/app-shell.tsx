@@ -44,6 +44,7 @@ import { cn } from "@/lib/utils";
 import { planoPro, rotaExigePro } from "@/models/plano";
 import { BotaoApresentacao } from "@/views/apresentacao";
 import { NewTicketDialog } from "./new-ticket-dialog";
+import { AssistenteBeagle } from "./assistente-beagle";
 import { minhasPermissoesFn, usuarioAtualFn } from "@/services/cadastros.functions";
 import { sessaoFn } from "@/services/sessao.functions";
 import { resumoPortfolioFn } from "@/services/projetos.functions";
@@ -448,6 +449,7 @@ export function AppShell({
     const n = fn(resumo.data);
     return n > 0 ? n : null;
   }
+  const temAssistente = visibleNav.some((i) => i.to === "/assistente");
   const grupoItsm = resolver(navItsm);
   const grupoProjetos = resolver(navProjetos);
   // Apontamento de horas: para quem acessa projetos (cada um vê as suas).
@@ -661,7 +663,7 @@ export function AppShell({
             {/* Ajuda e conta: do usuário, não da tela. A divisória marca
                 a troca de assunto. */}
             <span className="h-6 w-px bg-border" aria-hidden="true" />
-            <MenuAjuda temAssistente={visibleNav.some((i) => i.to === "/assistente")} />
+            <MenuAjuda temAssistente={temAssistente} />
             {usuario.data ? (
               <>
                 <BotaoApresentacao
@@ -722,8 +724,10 @@ export function AppShell({
         </nav>
 
         <FaixaPlano />
-        <main className="flex-1 px-6 py-6">{children}</main>
+        {/* Folga no fim da página para o beagle não cobrir o último botão. */}
+        <main className="flex-1 px-6 pb-28 pt-6">{children}</main>
       </div>
+      <AssistenteBeagle temAssistente={temAssistente} />
     </div>
   );
 }

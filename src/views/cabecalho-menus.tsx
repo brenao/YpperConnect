@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -23,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/lib/theme";
+import { definirBeagleVisivel, useBeagleVisivel } from "@/lib/beagle-assistente";
 import { cn } from "@/lib/utils";
 import { sairFn, sessaoFn, trocarTenantFn } from "@/services/sessao.functions";
 
@@ -37,6 +39,7 @@ const gatilho =
  * ícones soltos de boia e bússola, que ninguém adivinhava o que eram.
  */
 export function MenuAjuda({ temAssistente }: { temAssistente: boolean }) {
+  const beagleVisivel = useBeagleVisivel();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={gatilho} aria-label="Ajuda">
@@ -77,6 +80,23 @@ export function MenuAjuda({ temAssistente }: { temAssistente: boolean }) {
               </span>
             </Link>
           </DropdownMenuItem>
+        ) : null}
+        {temAssistente ? (
+          <>
+            <DropdownMenuSeparator />
+            {/* Mantém o menu aberto: a pessoa vê o beagle sumir ou voltar. */}
+            <DropdownMenuCheckboxItem
+              checked={beagleVisivel}
+              onCheckedChange={(v) => definirBeagleVisivel(v === true)}
+              onSelect={(e) => e.preventDefault()}
+              className="py-2"
+            >
+              <span>
+                <span className="block text-sm">Mostrar o beagle assistente</span>
+                <span className="block text-xs text-muted-foreground">Atalho no canto da tela</span>
+              </span>
+            </DropdownMenuCheckboxItem>
+          </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
