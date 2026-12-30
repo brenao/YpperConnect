@@ -3,7 +3,7 @@ import { HorasProjeto } from "@/views/horas-projeto";
 import { gerarXmlMsProject } from "@/models/exportar-msproject";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, FileDown, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileDown, Loader2, Lock, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/views/app-shell";
 import { ProjectDialog } from "@/views/project-dialogs";
@@ -57,6 +57,8 @@ import {
 } from "@/services/projeto-metricas";
 import { fmt, inicioDoDia } from "@/lib/datas";
 import { cn } from "@/lib/utils";
+import { CardAgil } from "@/views/card-agil";
+import type { QuadroTarefa } from "@/repositories/projetos.repo";
 
 export const Route = createFileRoute("/projetos_/$projectId")({
   component: DetalheProjeto,
@@ -130,6 +132,11 @@ function DetalheProjeto() {
 
   const [editando, setEditando] = useState<Tarefa | undefined>(undefined);
   const [tarefaAberta, setTarefaAberta] = useState(false);
+  // Projeto ágil: o card abre o próprio diálogo (com o planning poker).
+  const [cardAberto, setCardAberto] = useState<{
+    card: Tarefa | null;
+    quadro: QuadroTarefa;
+  } | null>(null);
   // Botões do Instrutor: cada número que muda abre o diálogo correspondente.
   const [sinais, setSinais] = useState({ risco: 0, atencao: 0, acompanhamento: 0, baseline: 0 });
   const [novoMarco, setNovoMarco] = useState(false);
@@ -312,6 +319,7 @@ function DetalheProjeto() {
     mostrarCoach,
   } = q.data;
 
+  const agil = projeto.metodologia === "agil";
   const wbs = achatarWbs(tarefas);
   const predecessorasIds = somenteIds(vinculos.predecessoras);
   const folhas = tarefas.filter((t) => !t.ehPai);
@@ -609,11 +617,12 @@ function DetalheProjeto() {
           </section>
         ) : null}
 
-        <Tabs defaultValue="tarefas">
+        {/* Ágil: sem cronograma, Gantt e baseline; o kanban é o plano. */}
+        <Tabs defaultValue={agil ? "kanban" : "tarefas"} key={agil ? "agil" : "cronograma"}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <TabsList>
-              <TabsTrigger value="tarefas">Cronograma</TabsTrigger>
-              <TabsTrigger value="gantt">Gantt</TabsTrigger>
+              {agil ? null : <TabsTrigger value="tarefas">Cronograma</TabsTrigger>}
+              {agil ? null : <TabsTrigger value="gantt">Gantt</TabsTrigger>}
               <TabsTrigger value="kanban">Kanban</TabsTrigger>
               {pro ? <TabsTrigger value="horas">Horas</TabsTrigger> : null}
               {mostrarAcesso ? (
@@ -627,7 +636,16 @@ function DetalheProjeto() {
                 </TabsTrigger>
               ) : null}
             </TabsList>
-            {pro ? (
+            {agil && gerencia ? (
+              <Button
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setCardAberto({ card: null, quadro: "backlog" })}
+              >
+                <Plus className="size-3.5" /> Novo card
+              </Button>
+            ) : null}
+            {pro && !agil ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -814,7 +832,20 @@ function DetalheProjeto() {
 
           {/* ------------------------------------------------------- kanban */}
           <TabsContent value="kanban" className="mt-4">
-            {tarefas.length === 0 ? (
+            {agil ? (
+              <ProjectKanban
+                projetoId={projectId}
+                tarefas={tarefas.filter((t) => !t.ehPai)}
+                responsaveis={vinculos.responsaveis}
+                nomeRecurso={nomeRecurso}
+                editavel={editavel}
+                agil
+                onNovoCard={
+                  gerencia ? (quadro) => setCardAberto({ card: null, quadro }) : undefined
+                }
+                onEditar={(t) => setCardAberto({ card: t, quadro: t.quadro })}
+              />
+            ) : tarefas.length === 0 ? (
               <div className="panel p-8 text-center text-sm text-muted-foreground">
                 Nenhuma tarefa cadastrada. Sem cronograma, o projeto não entra no cálculo de
                 capacidade da equipe.
@@ -866,6 +897,20 @@ function DetalheProjeto() {
           ) : null}
         </Tabs>
       </div>
+
+      {cardAberto ? (
+        <CardAgil
+          projetoId={projectId}
+          card={cardAberto.card}
+          quadroInicial={cardAberto.quadro}
+          responsaveisAtuais={
+            cardAberto.card ? (vinculos.responsaveis[cardAberto.card.id] ?? []) : []
+          }
+          recursos={recursos.map((r) => ({ id: r.id, nome: r.nome }))}
+          gerencia={gerencia}
+          onFechar={() => setCardAberto(null)}
+        />
+      ) : null}
 
       <TaskDialog
         projetoId={projectId}

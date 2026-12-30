@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, Plus } from "lucide-react";
+import { CalendarRange, KanbanSquare, Lock, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +30,7 @@ import {
   type Moeda,
   type ProjectStatus,
 } from "@/models/itsm-types";
-import type { Projeto } from "@/repositories/projetos.repo";
+import type { Metodologia, Projeto } from "@/repositories/projetos.repo";
 import {
   criarProjetoFn,
   atualizarProjetoFn,
@@ -59,6 +59,7 @@ interface Form {
   gerenteId: string;
   status: ProjectStatus;
   usaDiasUteis: boolean;
+  metodologia: Metodologia;
   sigiloso: boolean;
   /**
    * Centavos, só dígitos. Guardar o valor formatado obrigaria a
@@ -81,6 +82,7 @@ const vazio = (status: ProjectStatus): Form => ({
   gerenteId: SEM,
   status,
   usaDiasUteis: true,
+  metodologia: "cronograma",
   // Nasce aberto. Sigilo é exceção, e exceção que vem marcada por
   // padrão deixa de ser exceção — em pouco tempo metade da carteira
   // estaria invisível sem ninguém ter decidido isso.
@@ -175,6 +177,7 @@ export function ProjectDialog({
             gerenteId: project.gerenteId ?? SEM,
             status: project.status,
             usaDiasUteis: project.usaDiasUteis,
+            metodologia: project.metodologia ?? "cronograma",
             sigiloso: project.sigiloso ?? false,
             // Reais para centavos: 1500 gravado vira "150000" digitado.
             capex: project.capex === null ? "" : String(Math.round(Number(project.capex) * 100)),
@@ -268,6 +271,7 @@ export function ProjectDialog({
       gerenteId: form.gerenteId === SEM ? null : form.gerenteId,
       status: form.status,
       usaDiasUteis: form.usaDiasUteis,
+      metodologia: form.metodologia,
       sigiloso: form.sigiloso,
       // Campo vazio é "não informado", não zero: zero significaria
       // projeto aprovado sem desembolso, que é outra afirmação.
@@ -330,6 +334,62 @@ export function ProjectDialog({
                 : "Todos os usuários verão este nome no backlog — é o que evita cadastro em duplicidade."}
             </p>
           </div>
+
+          {/* Como o projeto será gerido. Decide as telas: com cronograma
+              há tarefas com datas, Gantt e baseline; no ágil, só o kanban,
+              com o tamanho de cada card estimado no planning poker. */}
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium">Forma de gestão</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  {
+                    valor: "cronograma",
+                    titulo: "Com cronograma",
+                    texto: "Tarefas com datas, dependências, Gantt e baseline. Para prazo fechado.",
+                    Icone: CalendarRange,
+                  },
+                  {
+                    valor: "agil",
+                    titulo: "Ágil (kanban)",
+                    texto: "Sem cronograma: cards no kanban, com tamanho no planning poker.",
+                    Icone: KanbanSquare,
+                  },
+                ] as const
+              ).map((o) => (
+                <label
+                  key={o.valor}
+                  className={cn(
+                    "flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors",
+                    form.metodologia === o.valor
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/40",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="prj-metodologia"
+                    value={o.valor}
+                    checked={form.metodologia === o.valor}
+                    onChange={() => setForm({ ...form, metodologia: o.valor })}
+                    className="sr-only"
+                  />
+                  <o.Icone className="mt-0.5 size-5 shrink-0 text-primary" />
+                  <span className="grid gap-0.5">
+                    <span className="text-sm font-medium">{o.titulo}</span>
+                    <span className="text-xs text-muted-foreground">{o.texto}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {project && project.metodologia !== form.metodologia ? (
+              <p className="text-xs text-warning">
+                {form.metodologia === "agil"
+                  ? "O cronograma fica guardado, mas some da tela: as tarefas viram cards no kanban."
+                  : "Os cards continuam como tarefas; agora com datas, Gantt e baseline."}
+              </p>
+            ) : null}
+          </fieldset>
 
           <div className="grid gap-2">
             <Label htmlFor="prj-obj">Objetivo</Label>
@@ -618,7 +678,12 @@ export function ProjectDialog({
           {/* O período não é digitado: ele é o intervalo das tarefas.
               Dois campos editáveis permitiriam um projeto que termina
               em março com tarefa entregando em maio. */}
-          <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
+          <div
+            className={cn(
+              "space-y-3 rounded-lg border border-border bg-surface p-3",
+              form.metodologia === "agil" && "hidden",
+            )}
+          >
             <p className="text-xs text-muted-foreground">
               O início e o término do projeto vêm das datas das tarefas do cronograma, e se ajustam
               sozinhos conforme elas mudam.

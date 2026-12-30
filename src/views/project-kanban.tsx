@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, TriangleAlert } from "lucide-react";
+import { CalendarClock, Plus, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { QuadroTarefa, Tarefa } from "@/repositories/projetos.repo";
@@ -71,6 +71,8 @@ export function ProjectKanban({
   nomeRecurso,
   editavel,
   onEditar,
+  agil = false,
+  onNovoCard,
 }: {
   projetoId: string;
   tarefas: Tarefa[];
@@ -78,6 +80,12 @@ export function ProjectKanban({
   nomeRecurso: (id: string) => string;
   editavel: boolean;
   onEditar: (t: Tarefa) => void;
+  /**
+   * Projeto ágil: sem datas no card, com pontos, e "Esta semana" volta a
+   * ser só a coluna gravada (não há data para puxar nada do backlog).
+   */
+  agil?: boolean | undefined;
+  onNovoCard?: ((quadro: QuadroTarefa) => void) | undefined;
 }) {
   const qc = useQueryClient();
   const [arrastando, setArrastando] = useState<string | null>(null);
@@ -132,7 +140,7 @@ export function ProjectKanban({
     const porInicio = (a: Tarefa, b: Tarefa) =>
       meiaNoite(a.inicio).getTime() - meiaNoite(b.inicio).getTime();
 
-    const daSemana = (t: Tarefa) => t.quadro === "backlog" && meiaNoite(t.inicio) <= corte;
+    const daSemana = (t: Tarefa) => !agil && t.quadro === "backlog" && meiaNoite(t.inicio) <= corte;
 
     const mapa: Record<QuadroTarefa, Tarefa[]> = {
       backlog: tarefas.filter((t) => t.quadro === "backlog" && !daSemana(t)).sort(porInicio),
@@ -150,11 +158,11 @@ export function ProjectKanban({
         }),
     };
     return mapa;
-  }, [tarefas, corte]);
+  }, [tarefas, corte, agil]);
 
   const atrasadas = useMemo(
-    () => tarefas.filter((t) => t.quadro !== "done" && meiaNoite(t.fim) < hoje).length,
-    [tarefas, hoje],
+    () => (agil ? 0 : tarefas.filter((t) => t.quadro !== "done" && meiaNoite(t.fim) < hoje).length),
+    [tarefas, hoje, agil],
   );
 
   return (
@@ -194,15 +202,31 @@ export function ProjectKanban({
               {/* Cabeçalho e legenda ficam fora da área que rola: o nome
                   da coluna e a contagem precisam continuar visíveis
                   enquanto se percorre a lista. */}
-              <header className="mb-3 flex shrink-0 items-center justify-between">
-                <span className="text-sm font-medium">{col.label}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">{itens.length}</span>
+              <header className="mb-3 flex shrink-0 items-center justify-between gap-2">
+                <span className="text-sm font-medium">
+                  {agil && col.key === "todo" ? "A fazer" : col.label}
+                </span>
+                <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                  {itens.length}
+                  {agil ? ` · ${itens.reduce((s, t) => s + (t.pontos ?? 0), 0)} pts` : ""}
+                </span>
+                {agil && editavel && onNovoCard ? (
+                  <button
+                    type="button"
+                    onClick={() => onNovoCard(col.key)}
+                    className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    aria-label={`Novo card em ${agil && col.key === "todo" ? "A fazer" : col.label}`}
+                    title="Novo card"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                ) : null}
               </header>
 
               {/* O critério da coluna fica escrito nela: sem isso,
                   encontrar no meio de "Esta semana" uma tarefa que
                   ninguém moveu para lá parece defeito. */}
-              {col.key === "todo" ? (
+              {col.key === "todo" && !agil ? (
                 <p className="mb-2 shrink-0 text-[10px] leading-tight text-muted-foreground">
                   Inclui o que está planejado até {fmt(corte)}.
                 </p>
@@ -213,7 +237,7 @@ export function ProjectKanban({
               <ul className="-mr-1 flex-1 space-y-2 overflow-y-auto pr-1">
                 {itens.map((t) => {
                   const done = t.quadro === "done";
-                  const atrasada = !done && meiaNoite(t.fim) < hoje;
+                  const atrasada = !agil && !done && meiaNoite(t.fim) < hoje;
                   // Veio do backlog pela data, não por alguém ter movido.
                   const puxadaPelaData = col.key === "todo" && t.quadro === "backlog";
 
@@ -223,7 +247,7 @@ export function ProjectKanban({
                         draggable={editavel}
                         onDragStart={() => setArrastando(t.id)}
                         onDragEnd={() => setArrastando(null)}
-                        onClick={() => editavel && onEditar(t)}
+                        onClick={() => (agil || editavel) && onEditar(t)}
                         className={cn(
                           // Post-it: canto inferior direito dobrado e leve
                           // inclinação no hover, para o quadro não parecer
@@ -287,14 +311,24 @@ export function ProjectKanban({
                               marco
                             </Badge>
                           ) : null}
-                          <span
-                            className={cn(
-                              "font-mono text-[11px]",
-                              atrasada ? "font-semibold" : "opacity-75",
-                            )}
-                          >
-                            {fmt(t.inicio)} — {fmt(t.fim)}
-                          </span>
+                          {agil ? (
+                            <Badge
+                              variant="outline"
+                              className="border-current/40 font-mono text-[10px] font-semibold"
+                              title="Tamanho em pontos"
+                            >
+                              {t.pontos === null ? "? pts" : `${t.pontos} pts`}
+                            </Badge>
+                          ) : (
+                            <span
+                              className={cn(
+                                "font-mono text-[11px]",
+                                atrasada ? "font-semibold" : "opacity-75",
+                              )}
+                            >
+                              {fmt(t.inicio)} — {fmt(t.fim)}
+                            </span>
+                          )}
                         </div>
 
                         {(responsaveis[t.id] ?? []).length > 0 ? (

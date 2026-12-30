@@ -181,6 +181,8 @@ const ProjetoSchema = z.object({
   gerenteId: z.string().nullable().optional(),
   status: z.enum(STATUS).optional(),
   usaDiasUteis: z.boolean().optional(),
+  /** Cronograma (tarefas com datas) ou ágil (só kanban, com pontos). */
+  metodologia: z.enum(["cronograma", "agil"]).optional(),
   /**
    * Sigilo: esconde o projeto de quem não participa dele.
    *
@@ -678,5 +680,86 @@ export const moverOrdemTarefaFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { moverOrdemTarefa } = await import("@/repositories/projetos.repo");
     await moverOrdemTarefa(await ctx(), data.id, data.alvoId, data.posicao);
+    return { ok: true };
+  });
+
+// ------------------------------------------------------- projeto ágil
+
+export const PONTOS_CARD = [0, 1, 2, 3, 5, 8, 13, 21, 40, 100] as const;
+const PontosSchema = z
+  .number()
+  .int()
+  .refine((n) => (PONTOS_CARD as readonly number[]).includes(n), "Pontos fora da escala")
+  .nullable()
+  .optional();
+const CardBase = z.object({
+  nome: z.string().trim().min(3, "Informe o nome do card").max(300),
+  descricao: z.string().max(4000).nullable().optional(),
+  quadro: z.enum(QUADROS).optional(),
+  pontos: PontosSchema,
+  responsaveis: z.array(z.string()).max(20).optional(),
+});
+
+export const criarCardFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => CardBase.extend({ projetoId: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const { criarCard } = await import("@/repositories/projetos.repo");
+    return { id: await criarCard(await ctx(), data) };
+  });
+
+export const atualizarCardFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => CardBase.extend({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const { atualizarCard } = await import("@/repositories/projetos.repo");
+    const { id, ...dados } = data;
+    await atualizarCard(await ctx(), id, dados);
+    return { ok: true };
+  });
+
+export const estadoPokerFn = createServerFn({ method: "GET" })
+  .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    await ctx();
+    const { estadoPoker } = await import("@/repositories/projetos.repo");
+    return estadoPoker(data.id);
+  });
+
+export const votarPokerFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string(),
+        valor: z.enum(["0", "1", "2", "3", "5", "8", "13", "21", "40", "100", "?", "cafe"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => {
+    await ctx();
+    const { votarPoker } = await import("@/repositories/projetos.repo");
+    await votarPoker(data.id, data.valor);
+    return { ok: true };
+  });
+
+export const revelarPokerFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const { revelarPoker } = await import("@/repositories/projetos.repo");
+    await revelarPoker(await ctx(), data.id);
+    return { ok: true };
+  });
+
+export const novaRodadaPokerFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const { novaRodadaPoker } = await import("@/repositories/projetos.repo");
+    await novaRodadaPoker(await ctx(), data.id);
+    return { ok: true };
+  });
+
+export const definirPontosFn = createServerFn({ method: "POST" })
+  .validator((d: unknown) => z.object({ id: z.string(), pontos: PontosSchema }).parse(d))
+  .handler(async ({ data }) => {
+    const { definirPontos } = await import("@/repositories/projetos.repo");
+    await definirPontos(await ctx(), data.id, data.pontos ?? null);
     return { ok: true };
   });

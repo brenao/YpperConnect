@@ -32,6 +32,8 @@ export type QuadroTarefa = "backlog" | "todo" | "doing" | "done";
 export type NivelRisco = "alta" | "media" | "baixa";
 export type NivelImpacto = "alto" | "medio" | "baixo";
 
+export type Metodologia = "cronograma" | "agil";
+
 export interface Projeto {
   id: string;
   nome: string;
@@ -51,6 +53,11 @@ export interface Projeto {
    * domingo como dia de trabalho produz prazo que ninguém cumpre.
    */
   usaDiasUteis: boolean;
+  /**
+   * Como o projeto é gerido: cronograma (tarefas com datas, Gantt) ou
+   * ágil (só kanban, com tamanho em pontos e planning poker).
+   */
+  metodologia: Metodologia;
   /**
    * Projeto sigiloso: some da carteira para quem não participa.
    *
@@ -136,6 +143,10 @@ export interface Tarefa {
    */
   fimFixado: boolean;
   concluidoEm: Date | null;
+  /** Detalhe do card no projeto ágil. */
+  descricao: string | null;
+  /** Tamanho em pontos (Fibonacci), estimado no planning poker. */
+  pontos: number | null;
 }
 
 export interface Risco {
@@ -180,6 +191,7 @@ const SELECT_PROJETO = `
          p.gerente_id, ug.nome AS gerente_nome,
          p.status, p.inicio, p.fim,
          (p.usa_dias_uteis = true) AS usa_dias_uteis,
+         p.metodologia,
          (p.sigiloso = true) AS sigiloso,
          p.capex, p.moeda, p.custo_realizado, p.custo_realizado_em,
          p.area_demandante, p.justificativa,
@@ -559,6 +571,7 @@ export async function listarProjetos(ctx: ContextoUsuario): Promise<ProjetoComPr
             mg.departamento AS gerente_departamento,
             p.status, p.inicio, p.fim,
             (p.usa_dias_uteis = true) AS usa_dias_uteis,
+            p.metodologia,
             (p.sigiloso = true) AS sigiloso,
             p.capex, p.moeda, p.custo_realizado, p.custo_realizado_em,
             p.area_demandante, p.justificativa,
@@ -704,7 +717,7 @@ export async function listarTarefas(projetoId: string): Promise<Tarefa[]> {
   const linhas = await consultar<LinhaTarefaBruta>(
     `SELECT id, projeto_id, pai_id, nome, atividade, inicio, fim, progresso,
             quadro, marco, duracao, duracao_unidade, alocacao_pct, ordem,
-            restricao_inicio, fim_fixado, concluido_em
+            restricao_inicio, fim_fixado, concluido_em, descricao, pontos
        FROM projeto_tarefas
       WHERE projeto_id = :projetoId AND ativo = true
       ORDER BY ordem, inicio`,
@@ -878,6 +891,7 @@ export interface DadosProjeto {
   gerenteId?: string | null | undefined;
   status?: ProjectStatus | undefined;
   usaDiasUteis?: boolean | undefined;
+  metodologia?: Metodologia | undefined;
   /**
    * Sigilo. Ausente significa "não mexa nisto", não "torne público":
    * na criação cai em aberto, e na edição o COALESCE preserva o que
@@ -1084,12 +1098,12 @@ export async function criarProjeto(ctx: ContextoUsuario, d: DadosProjeto): Promi
   await executar(
     `INSERT INTO projetos
        (id, nome, objetivo, sponsor_id, gerente_id, status, inicio, fim,
-        usa_dias_uteis, sigiloso, capex, moeda, area_demandante, justificativa,
+        usa_dias_uteis, metodologia, sigiloso, capex, moeda, area_demandante, justificativa,
         valor, esforco, alcance, confianca, ordem_backlog,
         criado_em, atualizado_em)
      VALUES
        (:id, :nome, :objetivo, :sponsorId, :gerenteId, :status,
-        CURRENT_DATE, CURRENT_DATE, :usaDiasUteis, :sigiloso, :capex, :moeda,
+        CURRENT_DATE, CURRENT_DATE, :usaDiasUteis, :metodologia, :sigiloso, :capex, :moeda,
         :area, :justificativa,
         :valor, :esforco, :alcance, :confianca,
         CASE WHEN CAST(:status AS text) = 'backlog'
@@ -1107,6 +1121,7 @@ export async function criarProjeto(ctx: ContextoUsuario, d: DadosProjeto): Promi
       gerenteId: d.gerenteId ?? ctx.id,
       status,
       usaDiasUteis: deBool(d.usaDiasUteis ?? true),
+      metodologia: d.metodologia ?? "cronograma",
       // Nasce aberto: o sigilo é exceção, e exceção por omissão deixa
       // de ser exceção.
       sigiloso: deBool(d.sigiloso ?? false),
@@ -1161,6 +1176,7 @@ export async function atualizarProjeto(
         SET nome = :nome, objetivo = :objetivo, sponsor_id = :sponsorId,
             gerente_id = :gerenteId, status = COALESCE(:status, status),
             usa_dias_uteis = COALESCE(:usaDiasUteis, usa_dias_uteis),
+            metodologia = COALESCE(:metodologia, metodologia),
             sigiloso = COALESCE(:sigiloso, sigiloso),
             capex = :capex, moeda = :moeda,
             area_demandante = :area, justificativa = :justificativa,
@@ -1176,6 +1192,7 @@ export async function atualizarProjeto(
       gerenteId: d.gerenteId ?? null,
       status: d.status ?? null,
       usaDiasUteis: d.usaDiasUteis === undefined ? null : deBool(d.usaDiasUteis),
+      metodologia: d.metodologia ?? null,
       // Campo ausente preserva o que está gravado, como o regime de
       // dias: um payload parcial não pode tornar público um projeto
       // sigiloso por omissão.
@@ -4288,4 +4305,141 @@ export async function importarCronograma(
   await propagarCronograma(d.projetoId);
 
   return { criadas: idPorLinha.size, avisos };
+}
+
+// ------------------------------------------------------- projeto ágil
+
+/**
+ * Card do kanban num projeto ágil.
+ *
+ * Por baixo é uma tarefa como as do cronograma (a mesma tabela), para o
+ * quadro, as horas e os responsáveis funcionarem igual. A data entra como
+ * hoje só porque a coluna é obrigatória: no ágil ela não é exibida nem
+ * cobrada.
+ */
+export interface DadosCard {
+  projetoId: string;
+  nome: string;
+  descricao?: string | null | undefined;
+  quadro?: QuadroTarefa | undefined;
+  pontos?: number | null | undefined;
+  responsaveis?: string[] | undefined;
+}
+
+export async function criarCard(ctx: ContextoUsuario, d: DadosCard): Promise<string> {
+  const id = await criarTarefa(ctx, {
+    projetoId: d.projetoId,
+    nome: d.nome,
+    inicio: new Date(),
+    quadro: d.quadro ?? "backlog",
+    responsaveis: d.responsaveis ?? [],
+  });
+  await executar(
+    `UPDATE projeto_tarefas SET descricao = :descricao, pontos = :pontos WHERE id = :id`,
+    { id, descricao: d.descricao?.trim() || null, pontos: d.pontos ?? null },
+  );
+  return id;
+}
+
+export async function atualizarCard(
+  ctx: ContextoUsuario,
+  id: string,
+  d: Omit<DadosCard, "projetoId">,
+): Promise<void> {
+  await exigirGestaoDaTarefa(ctx, id, "alterar este card");
+  if (d.nome.trim().length < 3) throw new ErroDominio("Informe o nome do card");
+
+  await emTransacao(async (tx) => {
+    await tx.executar(
+      `UPDATE projeto_tarefas SET nome = :nome, descricao = :descricao, pontos = :pontos
+        WHERE id = :id`,
+      { id, nome: d.nome.trim(), descricao: d.descricao?.trim() || null, pontos: d.pontos ?? null },
+    );
+    if (d.responsaveis) {
+      await tx.executar(`DELETE FROM tarefa_responsaveis WHERE tarefa_id = :id`, { id });
+      for (const r of new Set(d.responsaveis)) {
+        await tx.executar(
+          `INSERT INTO tarefa_responsaveis (tarefa_id, recurso_id) VALUES (:t, :r)`,
+          { t: id, r },
+        );
+      }
+    }
+  });
+  // Mudar de coluna segue a regra do quadro (progresso e data de conclusão).
+  if (d.quadro) await moverTarefa(ctx, id, d.quadro);
+}
+
+export const VALORES_POKER = [
+  "0",
+  "1",
+  "2",
+  "3",
+  "5",
+  "8",
+  "13",
+  "21",
+  "40",
+  "100",
+  "?",
+  "cafe",
+] as const;
+export type ValorPoker = (typeof VALORES_POKER)[number];
+
+export interface EstadoPoker {
+  rodada: number;
+  revelado: boolean;
+  pontos: number | null;
+  votos: { usuarioId: string; nome: string; eu: boolean; valor: ValorPoker | null }[];
+}
+
+/**
+ * Planning poker. Qualquer pessoa da equipe vota; os votos ficam ocultos
+ * até quem gere o projeto revelar, para o primeiro número dito em voz
+ * alta não puxar os outros (o banco garante isso, ver poker_estado).
+ */
+export async function estadoPoker(tarefaId: string): Promise<EstadoPoker> {
+  const r = await consultarUm<{ estado: EstadoPoker }>(
+    `SELECT public.poker_estado(:id) AS estado`,
+    { id: tarefaId },
+  );
+  if (!r) throw new ErroDominio("Card não encontrado");
+  return r.estado;
+}
+
+export async function votarPoker(tarefaId: string, valor: ValorPoker): Promise<void> {
+  const n = await executar(
+    `INSERT INTO projeto_poker_votos (tenant_id, tarefa_id, rodada, valor)
+     SELECT tenant_id, id, poker_rodada, :valor FROM projeto_tarefas WHERE id = :id AND ativo = true
+     ON CONFLICT (tenant_id, tarefa_id, rodada, usuario_id) DO UPDATE SET valor = EXCLUDED.valor`,
+    { id: tarefaId, valor },
+  );
+  if (n === 0) throw new ErroDominio("Card não encontrado");
+}
+
+export async function revelarPoker(ctx: ContextoUsuario, tarefaId: string): Promise<void> {
+  await exigirGestaoDaTarefa(ctx, tarefaId, "revelar os votos");
+  await executar(`UPDATE projeto_tarefas SET poker_revelado = true WHERE id = :id`, {
+    id: tarefaId,
+  });
+}
+
+export async function novaRodadaPoker(ctx: ContextoUsuario, tarefaId: string): Promise<void> {
+  await exigirGestaoDaTarefa(ctx, tarefaId, "abrir nova rodada");
+  await executar(
+    `UPDATE projeto_tarefas SET poker_rodada = poker_rodada + 1, poker_revelado = false
+      WHERE id = :id`,
+    { id: tarefaId },
+  );
+}
+
+export async function definirPontos(
+  ctx: ContextoUsuario,
+  tarefaId: string,
+  pontos: number | null,
+): Promise<void> {
+  await exigirGestaoDaTarefa(ctx, tarefaId, "definir o tamanho do card");
+  await executar(`UPDATE projeto_tarefas SET pontos = :pontos WHERE id = :id`, {
+    id: tarefaId,
+    pontos,
+  });
 }
