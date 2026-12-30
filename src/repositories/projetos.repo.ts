@@ -4323,6 +4323,8 @@ export interface DadosCard {
   descricao?: string | null | undefined;
   quadro?: QuadroTarefa | undefined;
   pontos?: number | null | undefined;
+  /** Estimativa de horas, opcional. Vai para o esforço da tarefa (aba Horas: planejado × apontado). */
+  horas?: number | null | undefined;
   responsaveis?: string[] | undefined;
 }
 
@@ -4333,6 +4335,7 @@ export async function criarCard(ctx: ContextoUsuario, d: DadosCard): Promise<str
     inicio: new Date(),
     quadro: d.quadro ?? "backlog",
     responsaveis: d.responsaveis ?? [],
+    ...(d.horas ? { duracao: d.horas, duracaoUnidade: "horas" as const } : {}),
   });
   await executar(
     `UPDATE projeto_tarefas SET descricao = :descricao, pontos = :pontos WHERE id = :id`,
@@ -4351,9 +4354,18 @@ export async function atualizarCard(
 
   await emTransacao(async (tx) => {
     await tx.executar(
-      `UPDATE projeto_tarefas SET nome = :nome, descricao = :descricao, pontos = :pontos
+      `UPDATE projeto_tarefas
+          SET nome = :nome, descricao = :descricao, pontos = :pontos,
+              duracao = :horas, duracao_unidade = :unidade
         WHERE id = :id`,
-      { id, nome: d.nome.trim(), descricao: d.descricao?.trim() || null, pontos: d.pontos ?? null },
+      {
+        id,
+        nome: d.nome.trim(),
+        descricao: d.descricao?.trim() || null,
+        pontos: d.pontos ?? null,
+        horas: d.horas ?? null,
+        unidade: d.horas ? "horas" : null,
+      },
     );
     if (d.responsaveis) {
       await tx.executar(`DELETE FROM tarefa_responsaveis WHERE tarefa_id = :id`, { id });

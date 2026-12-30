@@ -71,6 +71,12 @@ export function CardAgil({
   const [quadro, setQuadro] = useState<QuadroTarefa>(card?.quadro ?? quadroInicial);
   const [pontos, setPontos] = useState<string>(card?.pontos == null ? SEM : String(card.pontos));
   const [responsavel, setResponsavel] = useState<string>(responsaveisAtuais[0] ?? SEM);
+  // Esforço gravado em dias (cards que vieram do cronograma) aparece em horas, 8 por dia.
+  const [horas, setHoras] = useState<string>(() => {
+    if (!card?.duracao) return "";
+    const h = card.duracaoUnidade === "dias" ? card.duracao * 8 : card.duracao;
+    return String(Math.round(h * 10) / 10).replace(".", ",");
+  });
 
   const invalidar = () => {
     void qc.invalidateQueries({ queryKey: ["projeto", projetoId] });
@@ -84,6 +90,7 @@ export function CardAgil({
         descricao: descricao.trim() || null,
         quadro,
         pontos: pontos === SEM ? null : Number(pontos),
+        horas: horas.trim() ? Number(horas.replace(",", ".")) || null : null,
         responsaveis: responsavel === SEM ? [] : [responsavel],
       };
       if (card) await atualizarCardFn({ data: { id: card.id, ...base } });
@@ -174,6 +181,17 @@ export function CardAgil({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="card-horas">Estimativa de horas (opcional)</Label>
+            <Input
+              id="card-horas"
+              inputMode="decimal"
+              value={horas}
+              onChange={(e) => setHoras(e.target.value.replace(/[^\d,.]/g, ""))}
+              placeholder="Ex.: 6 ou 2,5"
+              disabled={!gerencia}
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="card-pontos">Tamanho (pontos)</Label>

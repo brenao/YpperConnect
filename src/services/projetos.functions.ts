@@ -697,6 +697,8 @@ const CardBase = z.object({
   descricao: z.string().max(4000).nullable().optional(),
   quadro: z.enum(QUADROS).optional(),
   pontos: PontosSchema,
+  /** Estimativa de horas, opcional. */
+  horas: z.number().positive().max(9999).nullable().optional(),
   responsaveis: z.array(z.string()).max(20).optional(),
 });
 

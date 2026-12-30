@@ -43,6 +43,12 @@ function fmt(v: Date | string): string {
   });
 }
 
+/** Esforço do card em horas (o gravado em dias conta 8 por dia), com vírgula. */
+function horasDoCard(t: Tarefa): string {
+  const h = t.duracaoUnidade === "dias" ? (t.duracao ?? 0) * 8 : (t.duracao ?? 0);
+  return String(Math.round(h * 10) / 10).replace(".", ",");
+}
+
 function meiaNoite(v: Date | string): Date {
   const d = new Date(v);
   d.setHours(0, 0, 0, 0);
@@ -329,6 +335,15 @@ export function ProjectKanban({
                               {fmt(t.inicio)} — {fmt(t.fim)}
                             </span>
                           )}
+                          {agil && t.duracao ? (
+                            <Badge
+                              variant="outline"
+                              className="border-current/30 font-mono text-[10px] opacity-80"
+                              title="Estimativa de horas"
+                            >
+                              {horasDoCard(t)}h
+                            </Badge>
+                          ) : null}
                         </div>
 
                         {(responsaveis[t.id] ?? []).length > 0 ? (
