@@ -13,14 +13,23 @@ if (!codigo) {
 }
 
 const e = process.env;
-for (const v of ["SUPABASE_DB_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SMTP_HOST", "SMTP_FROM"]) {
+for (const v of [
+  "SUPABASE_DB_URL",
+  "SUPABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SMTP_HOST",
+  "SMTP_FROM",
+]) {
   if (!e[v]) {
     console.error(`Falta ${v} no .env`);
     process.exit(1);
   }
 }
 
-const db = new pg.Client({ connectionString: e.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
+const db = new pg.Client({
+  connectionString: e.SUPABASE_DB_URL,
+  ssl: { rejectUnauthorized: false },
+});
 await db.connect();
 try {
   const { rows } = await db.query(
@@ -48,7 +57,8 @@ try {
   }
 
   const desconto = Number(f.desconto);
-  const beneficio = desconto > 0 ? ` Quem usar o cupom ganha ${desconto}% de desconto na assinatura.` : "";
+  const beneficio =
+    desconto > 0 ? ` Quem usar o cupom ganha ${desconto}% de desconto na assinatura.` : "";
   const primeiroNome = String(f.nome).trim().split(/\s+/)[0];
 
   await nodemailer

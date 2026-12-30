@@ -52,11 +52,15 @@ async function definirAdmin(valor) {
     [email, slug, valor],
   );
   if (r.rowCount === 0) {
-    console.error(`✘ ${email} nao e membro da empresa "${slug}". Rode sem argumentos para ver a lista.`);
+    console.error(
+      `✘ ${email} nao e membro da empresa "${slug}". Rode sem argumentos para ver a lista.`,
+    );
     process.exitCode = 1;
     return;
   }
-  console.log(`✔ ${email} ${valor ? "agora e" : "deixou de ser"} administrador de ${r.rows[0].empresa}`);
+  console.log(
+    `✔ ${email} ${valor ? "agora e" : "deixou de ser"} administrador de ${r.rows[0].empresa}`,
+  );
   console.log("  Saia e entre de novo no BeagleOne para o menu atualizar.");
 }
 

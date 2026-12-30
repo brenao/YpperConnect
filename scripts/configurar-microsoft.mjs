@@ -21,14 +21,23 @@ const headers = { Authorization: `Bearer ${SB_TOKEN}`, "Content-Type": "applicat
 const atual = await fetch(api, { headers });
 if (!atual.ok) {
   console.error(`✘ Supabase ${atual.status}: ${(await atual.text()).slice(0, 200)}`);
-  if (atual.status === 401) console.error("  Token inválido ou expirado: gere outro em supabase.com/dashboard/account/tokens.");
-  if (atual.status === 403) console.error("  O token precisa de permissão de escrita em Auth (Auth config: Read and write).");
+  if (atual.status === 401)
+    console.error(
+      "  Token inválido ou expirado: gere outro em supabase.com/dashboard/account/tokens.",
+    );
+  if (atual.status === 403)
+    console.error(
+      "  O token precisa de permissão de escrita em Auth (Auth config: Read and write).",
+    );
   process.exit(1);
 }
 const cfg = await atual.json();
 
 // Lista de retorno: mantém o que existe e garante o app.
-const lista = String(cfg.uri_allow_list || "").split(",").map((s) => s.trim()).filter(Boolean);
+const lista = String(cfg.uri_allow_list || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 if (!lista.includes(`${APP}/**`)) lista.push(`${APP}/**`);
 
 const r = await fetch(api, {

@@ -28,7 +28,10 @@ for (const v of ["SUPABASE_DB_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
   }
 }
 
-const db = new pg.Client({ connectionString: e.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
+const db = new pg.Client({
+  connectionString: e.SUPABASE_DB_URL,
+  ssl: { rejectUnauthorized: false },
+});
 const admin = createClient(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -67,7 +70,10 @@ try {
   );
   const contagem = [];
   for (const { s, t } of tabelas) {
-    const r = await db.query(`select count(*)::int as n from "${s}"."${t}" where tenant_id = any($1)`, [ids]);
+    const r = await db.query(
+      `select count(*)::int as n from "${s}"."${t}" where tenant_id = any($1)`,
+      [ids],
+    );
     if (r.rows[0].n > 0) contagem.push({ tabela: `${s}.${t}`, linhas: r.rows[0].n });
   }
   console.table(contagem);

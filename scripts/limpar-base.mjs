@@ -24,7 +24,9 @@ import { createClient } from "@supabase/supabase-js";
 
 const args = process.argv.slice(2);
 const executar = args.includes("--executar");
-const [slugMantido, contaMantida] = args.filter((a) => !a.startsWith("--")).map((s) => s.toLowerCase());
+const [slugMantido, contaMantida] = args
+  .filter((a) => !a.startsWith("--"))
+  .map((s) => s.toLowerCase());
 
 const e = process.env;
 if (!slugMantido || !contaMantida?.includes("@")) {
@@ -38,7 +40,10 @@ for (const v of ["SUPABASE_DB_URL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
   }
 }
 
-const db = new pg.Client({ connectionString: e.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
+const db = new pg.Client({
+  connectionString: e.SUPABASE_DB_URL,
+  ssl: { rejectUnauthorized: false },
+});
 const admin = createClient(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -151,7 +156,10 @@ try {
     `select id, coalesce(email, '') as email from auth.users where id <> $1 order by email`,
     [usuarioMantido],
   );
-  console.log(`Contas de login a apagar (${contas.length}):`, contas.map((c) => c.email).join(", ") || "nenhuma");
+  console.log(
+    `Contas de login a apagar (${contas.length}):`,
+    contas.map((c) => c.email).join(", ") || "nenhuma",
+  );
   console.log(
     "Asaas:",
     assinaturas.filter((a) => a.gateway_assinatura_id).length,
@@ -173,7 +181,9 @@ try {
   await db.query("set local session_replication_role = replica");
 
   // Comercial
-  await db.query(`update public.assinaturas set afiliado_id = null where tenant_id = $1`, [tenantMantido]);
+  await db.query(`update public.assinaturas set afiliado_id = null where tenant_id = $1`, [
+    tenantMantido,
+  ]);
   await db.query(`delete from public.comissoes`);
   await db.query(`delete from public.indicacoes`);
   await db.query(`delete from public.afiliados`);
@@ -228,7 +238,10 @@ try {
       for (const { c } of linhas) {
         await db.query("savepoint linha");
         try {
-          await db.query(`update public."${tab}" set "${col}" = $1 where ctid = $2::tid`, [usuarioMantido, c]);
+          await db.query(`update public."${tab}" set "${col}" = $1 where ctid = $2::tid`, [
+            usuarioMantido,
+            c,
+          ]);
           await db.query("release savepoint linha");
         } catch (e2) {
           if (e2.code !== "23505") throw e2;
@@ -247,10 +260,10 @@ try {
   }
 
   // Outros membros da mantida e tudo que for so das contas apagadas
-  await db.query(`delete from public.tenant_membros where tenant_id = $1 and usuario_id = any($2)`, [
-    tenantMantido,
-    outros,
-  ]);
+  await db.query(
+    `delete from public.tenant_membros where tenant_id = $1 and usuario_id = any($2)`,
+    [tenantMantido, outros],
+  );
   await db.query(`delete from public.aceites_termos where usuario_id = any($1)`, [outros]);
   await db.query(`delete from public.usuario_preferencias where usuario_id = any($1)`, [outros]);
   await db.query(`delete from public.plataforma_admins where usuario_id = any($1)`, [outros]);

@@ -28,7 +28,8 @@ export function cnpjValido(valor: string): boolean {
   const d = somenteDigitos(valor);
   if (d.length !== 14 || digitosRepetidos(d)) return false;
   const dv = (ate: number) => {
-    const pesos = ate === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const pesos =
+      ate === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     const soma = pesos.reduce((s, p, i) => s + Number(d[i]) * p, 0);
     const resto = soma % 11;
     return resto < 2 ? 0 : 11 - resto;
